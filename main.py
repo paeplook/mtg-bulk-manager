@@ -21,7 +21,19 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 
 database_url = get_database_url()
-engine = create_engine(database_url)
+engine = create_engine(database_url, pool_pre_ping=True)
+
+# --- CLIENTE DE SCRYFALL ---
+# Scryfall exige las cabeceras User-Agent y Accept en todas las peticiones a su API.
+# Límites: 10 peticiones/s en general y 2 peticiones/s en /cards/search y /cards/named.
+# https://scryfall.com/docs/api/rate-limits
+SCRYFALL_HEADERS = {
+    "User-Agent": "MTGCollectionSuite/1.0",
+    "Accept": "application/json",
+}
+scryfall = requests.Session()
+scryfall.headers.update(SCRYFALL_HEADERS)
+SCRYFALL_SLOW_DELAY = 0.5  # pausa para /cards/search y /cards/named
 
 # --- TAREAS EN SEGUNDO PLANO ---
 def update_cardmarket_prices():
@@ -30,7 +42,7 @@ def update_cardmarket_prices():
         for row in result:
             s_id = row[0]
             try:
-                res = requests.get(f"https://api.scryfall.com/cards/{s_id}").json()
+                res = scryfall.get(f"https://api.scryfall.com/cards/{s_id}", timeout=15).json()
                 price = res.get("prices", {}).get("eur")
                 if price:
                     conn.execute(
@@ -57,6 +69,13 @@ def shutdown_event():
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
     return templates.TemplateResponse("index.html", {"request": request})
+
+# --- HEALTHCHECK (para Coolify) ---
+@app.get("/health")
+def health():
+    with engine.connect() as conn:
+        conn.execute(text("SELECT 1"))
+    return {"status": "ok"}
 
 # --- API DE ESTADÍSTICAS ---
 @app.get("/api/stats")
@@ -218,14 +237,15 @@ def import_text_deck(data: DeckImportSchema):
                 try:
                     if set_code:
                         url = f"https://api.scryfall.com/cards/named?exact={name}&set={set_code}"
-                        res = requests.get(url).json()
+                        res = scryfall.get(url, timeout=15).json()
                     else:
                         url = f"https://api.scryfall.com/cards/search?q=!\"{name}\"&order=released&dir=desc"
-                        search_res = requests.get(url).json()
+                        search_res = scryfall.get(url, timeout=15).json()
                         res = search_res.get("data", [{}])[0] if "data" in search_res else {}
 
                     scryfall_id = res.get("id", "")
                     final_set = res.get("set", set_code)
+                    time.sleep(SCRYFALL_SLOW_DELAY)
 
                     conn.execute(text("""
                         INSERT INTO brewed_deck_cards (deck_id, name, quantity, set_code, scryfall_id)
