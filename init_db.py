@@ -6,16 +6,19 @@ from datetime import datetime
 Base = declarative_base()
 
 def get_database_url():
-    # URL directa de tu base de datos con el prefijo "postgresql://" corregido
-    default_url = "postgresql://max:eqstHj4CR9mNS5n8dC2Ghd7y0Nth0gbNQZ2p5NXsbVev4KNGPaXeUhb2TyFGvk6m@sxslz0w9ehmdhleia2p18yxb:5432/mtg_db"
-    
-    # Intenta coger la de Coolify, si no la encuentra usa la tuya
-    url = os.getenv("DATABASE_URL", default_url)
-    
-    # Parche de seguridad por si Coolify inyecta el formato antiguo
+    # La URL de la base de datos se configura SOLO con la variable de entorno DATABASE_URL
+    # (en Coolify: pestaña Environment Variables de la aplicación). Nunca la escribas en el código.
+    url = os.getenv("DATABASE_URL")
+    if not url:
+        raise RuntimeError(
+            "Falta la variable de entorno DATABASE_URL. "
+            "Configúrala en Coolify con la URL interna de la base de datos PostgreSQL."
+        )
+
+    # Parche por si Coolify inyecta el formato antiguo "postgres://"
     if url.startswith("postgres://"):
         url = url.replace("postgres://", "postgresql://", 1)
-        
+
     return url
 
 # 1. Tabla de Inventario Físico (ManaBox)
