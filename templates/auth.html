@@ -6,6 +6,8 @@
     <title>{{ 'Entrar' if mode == 'login' else 'Crear cuenta' }} · MTG Collection Suite</title>
     <link href="/static/tailwind.css" rel="stylesheet" />
     <link href="/static/style.css" rel="stylesheet" />
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#111115">
 </head>
 <body class="min-h-screen flex items-center justify-center px-4">
     <div class="panel-card w-full max-w-sm p-6 space-y-5">
@@ -48,7 +50,7 @@
             const res = await fetch('/api/v1/auth/{{ mode }}', {
                 method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)
             });
-            if (res.ok) { location.href = '/'; return; }
+            if (res.ok) { const next = new URLSearchParams(location.search).get('next'); location.href = (next && next.startsWith('/') && !next.startsWith('//')) ? next : '/'; return; }
             const body = await res.json().catch(() => ({}));
             err.textContent = typeof body.detail === 'string' ? body.detail : 'Revisa los datos.';
             err.classList.remove('hidden');

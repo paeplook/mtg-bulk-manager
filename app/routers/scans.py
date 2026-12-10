@@ -4,17 +4,20 @@ Cada carta lleva un `client_event_id` único generado en el móvil. Si el lote s
 (por ejemplo, tras perder la conexión), las cartas ya guardadas no se duplican."""
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import User
-from ..security import get_current_user
-from ..services import catalog
+from ..security import RateLimiter, get_current_user
+from ..services import catalog, recognize
 from ..services import inventory as inv
 
 router = APIRouter(prefix="/api/v1/scans", tags=["scans"])
+_recognize_limiter = RateLimiter(limit=60, window=60)
+MAX_IMAGE = 6 * 1024 * 1024
 
 
 class ScanItem(BaseModel):
@@ -60,3 +63,21 @@ def submit(batch: ScanBatch, db: Session = Depends(get_db), user: User = Depends
             db.rollback()
             results.append({"client_event_id": it.client_event_id, "status": "error", "detail": exc.detail})
     return {"results": results}
+
+
+@router.post("/recognize")
+async def recognize_card(image: UploadFile = File(...), lang: Optional[str] = Form(None),
+                         db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Recibe la foto de una carta (recortada a la carta) y devuelve la carta reconocida.
+    No guarda nada: el móvil confirma y luego envía la carta a POST /api/v1/scans."""
+    _recognize_limiter.check(f"user:{user.id}")
+    data = await image.read(MAX_IMAGE + 1)
+    if len(data) > MAX_IMAGE:
+        raise HTTPException(status_code=413, detail="La imagen es demasiado grande (máximo 6 MB).")
+    try:
+        result = await run_in_threadpool(recognize.recognize, db, data, lang)
+    except Exception as exc:  # imagen no válida
+        raise HTTPException(status_code=400, detail=f"No se pudo leer la imagen: {exc}")
+    from .inventory import card_out
+    return {"card": card_out(result.card) if result.card else None, "method": result.method,
+            "exact_print": result.exact_print, "raw": {"info": result.raw_info, "title": result.raw_title}}

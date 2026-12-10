@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Escáner · MTG Suite</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#111115">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+    <link href="/static/tailwind.css" rel="stylesheet" />
+    <link href="/static/style.css" rel="stylesheet" />
+    <script defer src="/static/scan.js"></script>
+    <script defer src="/static/vendor/alpine.min.js"></script>
+</head>
+<body class="min-h-screen" x-data="scanner()" x-cloak>
+<div class="max-w-md mx-auto px-3 py-3 space-y-3">
+
+    <div class="flex items-center justify-between">
+        <a href="/" class="text-sm font-extrabold text-white">MTG Suite · Escáner</a>
+        <div class="text-xs text-zinc-400">
+            <span x-show="!online" class="text-red-400">Sin conexión · </span>
+            <span x-text="queue.length ? `${queue.length} por enviar` : 'Todo enviado'"></span>
+        </div>
+    </div>
+
+    <!-- Opciones de lo que se va a guardar -->
+    <div class="panel-card p-2 grid grid-cols-2 gap-2">
+        <select class="field col-span-2" x-model="opts.location_id" @change="saveOpts()">
+            <option value="">Ubicación de destino...</option>
+            <template x-for="l in locations" :key="l.id"><option :value="l.id" x-text="l.label"></option></template>
+        </select>
+        <select class="field" x-model="opts.finish" @change="saveOpts()">
+            <option value="nonfoil">Normal</option><option value="foil">Foil</option><option value="etched">Etched</option>
+        </select>
+        <select class="field" x-model="opts.condition" @change="saveOpts()">
+            <option value="near_mint">Near Mint</option><option value="excellent">Excellent</option>
+            <option value="good">Good</option><option value="light_played">Light Played</option>
+            <option value="played">Played</option><option value="poor">Poor</option>
+        </select>
+        <select class="field" x-model="opts.language" @change="saveOpts()">
+            <option value="en">Inglés</option><option value="es">Español</option><option value="de">Alemán</option>
+            <option value="fr">Francés</option><option value="it">Italiano</option><option value="pt">Portugués</option>
+            <option value="ja">Japonés</option>
+        </select>
+        <label class="flex items-center gap-2 text-xs text-zinc-300 px-1">
+            <input type="checkbox" x-model="opts.auto_add" @change="saveOpts()"> Añadir sin confirmar
+        </label>
+    </div>
+
+    <!-- Cámara en directo (necesita HTTPS) -->
+    <div x-show="liveSupported" class="relative rounded-xl overflow-hidden bg-black aspect-[3/4]">
+        <video x-ref="video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+        <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div x-ref="frame" class="border-2 border-amber-400/90 rounded-xl" style="height:82%; aspect-ratio:63/88"></div>
+        </div>
+        <div class="absolute bottom-2 inset-x-2 text-center text-[11px] text-zinc-200 bg-black/60 rounded py-1"
+             x-text="status || 'Encaja la carta en el marco, con buena luz'"></div>
+    </div>
+    <div x-show="liveSupported" class="grid grid-cols-2 gap-2">
+        <button class="btn-primary !py-3" @click="captureLive()" :disabled="busy || !cameraOn">Escanear</button>
+        <button class="btn-ghost" @click="cameraOn ? stopCamera() : startCamera()" x-text="cameraOn ? 'Apagar cámara' : 'Encender cámara'"></button>
+    </div>
+
+    <!-- Alternativa por foto (funciona también sin HTTPS) -->
+    <div class="panel-card p-3 space-y-2" x-show="!liveSupported">
+        <p class="text-xs text-zinc-400">La cámara en directo necesita que la web vaya por HTTPS. Mientras tanto, haz una foto a la carta llenando el encuadre.</p>
+        <label class="btn-primary w-full block text-center !py-3">
+            Hacer foto a la carta
+            <input type="file" accept="image/*" capture="environment" class="hidden" @change="capturePhoto($event)">
+        </label>
+    </div>
+
+    <!-- Búsqueda manual -->
+    <div class="flex gap-2">
+        <input class="field" placeholder="O busca por nombre..." x-model="manual" @keydown.enter="searchManual()">
+        <button class="btn-ghost" @click="searchManual()">Buscar</button>
+    </div>
+
+    <!-- Resultado -->
+    <div class="panel-card p-3 flex gap-3" x-show="result">
+        <img :src="result?.image_small" class="w-24 rounded-lg" x-show="result?.image_small">
+        <div class="flex-1 min-w-0 space-y-1">
+            <div class="text-sm font-bold text-white" x-text="result?.name"></div>
+            <div class="text-xs text-zinc-400" x-text="result ? `${(result.set_name || result.set_code.toUpperCase())} #${result.collector_number}` : ''"></div>
+            <div class="text-[11px] text-amber-400" x-show="result && !exact">Edición sin confirmar: elige la buena abajo.</div>
+            <div class="flex gap-2 pt-1">
+                <input type="number" min="1" class="field !w-16" x-model.number="qty">
+                <button class="btn-primary flex-1" @click="enqueue()" :disabled="!opts.location_id">Añadir</button>
+                <button class="btn-ghost" @click="result = null">Descartar</button>
+            </div>
+            <button class="text-[11px] text-zinc-400 underline" @click="loadPrints()">Cambiar edición</button>
+        </div>
+    </div>
+    <div class="grid grid-cols-4 gap-1.5" x-show="prints.length">
+        <template x-for="p in prints" :key="p.id">
+            <button @click="result = p; exact = true; prints = []" class="text-[10px] text-zinc-400">
+                <img :src="p.image_small" loading="lazy" class="rounded">
+                <span x-text="p.set_code.toUpperCase() + ' #' + p.collector_number"></span>
+            </button>
+        </template>
+    </div>
+
+    <!-- Últimas añadidas -->
+    <div class="panel-card divide-y divide-zinc-800/70" x-show="history.length">
+        <template x-for="h in history" :key="h.client_event_id">
+            <div class="flex items-center justify-between p-2 text-xs">
+                <span class="text-zinc-200 truncate" x-text="`${h.quantity}× ${h.name}`"></span>
+                <span :class="h.status === 'ok' || h.status === 'duplicate' ? 'text-emerald-400' : h.status === 'pending' ? 'text-zinc-400' : 'text-red-400'"
+                      x-text="{ok: 'Guardada', duplicate: 'Guardada', pending: 'En cola', not_found: 'No encontrada', error: 'Error'}[h.status] || h.status"></span>
+            </div>
+        </template>
+    </div>
+    <canvas x-ref="canvas" class="hidden"></canvas>
+</div>
+</body>
+</html>

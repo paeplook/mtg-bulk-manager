@@ -7,6 +7,8 @@
     <link href="/static/tailwind.css" rel="stylesheet" />
     <link href="/static/vendor/mana/css/mana.min.css" rel="stylesheet" />
     <link href="/static/style.css" rel="stylesheet" />
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#111115">
     <script defer src="/static/app.js"></script>
     <script defer src="/static/vendor/alpine.min.js"></script>
 </head>
@@ -33,6 +35,7 @@
                 <span>Total <b class="text-amber-400 font-mono" x-text="stats.total_cards"></b></span>
                 <span>Valor <b class="text-amber-400 font-mono" x-text="eur(stats.value_eur)"></b></span>
             </div>
+            <a class="btn-ghost" href="/scan">Escanear</a>
             <button class="btn-primary" @click="openAdd()">+ Añadir carta</button>
             <span class="text-zinc-400">{{ user.username }}</span>
             <button class="btn-ghost" @click="logout()">Salir</button>

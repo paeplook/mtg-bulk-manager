@@ -1,7 +1,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from .. import config
@@ -33,3 +33,22 @@ def register_page(request: Request, user: Optional[User] = Depends(get_optional_
         return RedirectResponse("/", status_code=303)
     return templates.TemplateResponse("auth.html", {"request": request, "mode": "register",
                                                     "allow_registration": config.ALLOW_REGISTRATION})
+
+
+@router.get("/scan", response_class=HTMLResponse)
+def scan_page(request: Request, user: Optional[User] = Depends(get_optional_user)):
+    if user is None:
+        return RedirectResponse("/login?next=/scan", status_code=303)
+    return templates.TemplateResponse("scan.html", {"request": request, "user": user})
+
+
+@router.get("/sw.js")
+def service_worker():
+    # Servido desde la raíz para que el service worker controle toda la web.
+    return FileResponse("static/sw.js", media_type="application/javascript",
+                        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})
+
+
+@router.get("/manifest.webmanifest")
+def manifest():
+    return FileResponse("static/manifest.webmanifest", media_type="application/manifest+json")
