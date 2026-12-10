@@ -1,0 +1,245 @@
+// Lógica de la web (Alpine.js). Todas las llamadas van a /api/v1.
+async function api(path, opts = {}) {
+    const headers = { 'X-Requested-With': 'mtg-web', ...(opts.headers || {}) };
+    if (opts.json !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(opts.json);
+    }
+    const res = await fetch('/api/v1' + path, { ...opts, headers });
+    if (res.status === 401) { location.href = '/login'; throw new Error('Sesión caducada'); }
+    const body = res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text();
+    if (!res.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'Error ' + res.status);
+    return body;
+}
+
+function mtgApp() {
+    return {
+        tabs: [
+            { id: 'collection', label: 'Colección' },
+            { id: 'locations', label: 'Ubicaciones' },
+            { id: 'decks', label: 'Mazos' },
+            { id: 'import', label: 'Importar' },
+            { id: 'activity', label: 'Actividad' },
+        ],
+        rarities: [
+            { id: 'common', label: 'Común' }, { id: 'uncommon', label: 'Infrecuente' },
+            { id: 'rare', label: 'Rara' }, { id: 'mythic', label: 'Mítica' },
+        ],
+        kinds: [
+            { id: 'bulk', label: 'Bulk' }, { id: 'box', label: 'Caja' }, { id: 'binder', label: 'Álbum' },
+            { id: 'deck', label: 'Mazo' }, { id: 'other', label: 'Otro' },
+        ],
+        conditions: [
+            { id: 'mint', label: 'Mint' }, { id: 'near_mint', label: 'Near Mint' }, { id: 'excellent', label: 'Excellent' },
+            { id: 'good', label: 'Good' }, { id: 'light_played', label: 'Light Played' }, { id: 'played', label: 'Played' },
+            { id: 'poor', label: 'Poor' },
+        ],
+        tab: 'collection',
+        view: 'grid',
+        busy: false,
+        stats: { unique_cards: 0, total_cards: 0, value_eur: 0 },
+        locations: [],
+        f: { q: '', location_id: '', sort: 'name', colors: [], color_mode: 'any', rarity: [], type: '', finish: '' },
+        inv: { total: 0, page: 1, per_page: 60, results: [] },
+        card: null,
+        where: { total: 0, copies: [] },
+        add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1 },
+        newLoc: { name: '', kind: 'box', parent_id: '' },
+        decks: [], deck: null, newDeck: { name: '', decklist: '', location_id: '' }, pullFrom: '',
+        importLoc: '', importMsg: '',
+        events: [], lastEventId: 0, toasts: [],
+
+        async init() {
+            const hash = location.hash.slice(1);
+            if (this.tabs.some(t => t.id === hash)) this.tab = hash;
+            await Promise.all([this.loadLocations(), this.loadStats(), this.search(1), this.loadDecks(), this.loadEvents(true)]);
+            setInterval(() => this.loadEvents(false), 5000);
+        },
+        go(id) { this.tab = id; location.hash = id; if (id === 'collection') this.search(this.inv.page); },
+        eur(v) { return v == null ? '—' : Number(v).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' }); },
+        toggle(arr, v) { const i = arr.indexOf(v); i >= 0 ? arr.splice(i, 1) : arr.push(v); },
+        toast(text) { const id = Date.now() + Math.random(); this.toasts.push({ id, text }); setTimeout(() => this.toasts = this.toasts.filter(t => t.id !== id), 4000); },
+        async safe(fn) { try { return await fn(); } catch (e) { this.toast(e.message); } },
+        kindLabel(k) { return (this.kinds.find(x => x.id === k) || {}).label || k; },
+        condLabel(c) { return (this.conditions.find(x => x.id === c) || {}).label || c; },
+        locName(id) { return (this.locations.find(l => l.id === id) || {}).name; },
+
+        // Árbol de ubicaciones aplanado con sangría
+        locationTree() {
+            const byParent = {};
+            this.locations.forEach(l => (byParent[l.parent_id || 0] ||= []).push(l));
+            const out = [];
+            const walk = (pid, depth, prefix) => (byParent[pid] || []).forEach(l => {
+                const label = prefix ? `${prefix} › ${l.name}` : l.name;
+                out.push({ ...l, depth, label });
+                walk(l.id, depth + 1, label);
+            });
+            walk(0, 0, '');
+            return out;
+        },
+
+        async loadLocations() { this.locations = await api('/locations'); },
+        async loadStats() { this.stats = await api('/stats'); },
+        async refresh() { await Promise.all([this.loadLocations(), this.loadStats(), this.search(this.inv.page)]); if (this.card) this.loadWhere(); },
+
+        async search(page) {
+            const p = new URLSearchParams({ sort: this.f.sort, page, per_page: 60 });
+            if (this.f.q) p.set('q', this.f.q);
+            if (this.f.location_id) p.set('location_id', this.f.location_id);
+            if (this.f.colors.length) { p.set('colors', this.f.colors.join(',')); p.set('color_mode', this.f.color_mode); }
+            if (this.f.rarity.length) p.set('rarity', this.f.rarity.join(','));
+            if (this.f.type) p.set('type', this.f.type);
+            if (this.f.finish) p.set('finish', this.f.finish);
+            await this.safe(async () => { this.inv = await api('/inventory?' + p); });
+        },
+
+        // ---------- Carta ----------
+        async openCard(card) { this.card = card; await this.loadWhere(); },
+        async openCardByName(name) {
+            const w = await api('/where?name=' + encodeURIComponent(name));
+            if (w.copies.length) { this.card = w.copies[0].card; this.where = w; }
+            else this.openAdd(name);
+        },
+        async loadWhere() { this.where = await api('/where?card_id=' + this.card.id); },
+        async changeQty(c, delta) {
+            await this.safe(() => api(`/inventory/${c.id}`, { method: 'PATCH', json: { quantity: c.quantity + delta } }));
+            this.refresh();
+        },
+        async moveCopy(c, to) {
+            if (!to) return;
+            let qty = c.quantity;
+            if (qty > 1) { qty = parseInt(prompt(`¿Cuántas mueves? (tienes ${c.quantity})`, c.quantity)); if (!qty) return; }
+            await this.safe(() => api(`/inventory/${c.id}`, { method: 'PATCH', json: { move_to: Number(to), move_quantity: qty } }));
+            this.refresh();
+        },
+        async removeCopy(c) {
+            if (!confirm(`¿Quitar ${c.quantity} copia(s) de ${c.location}?`)) return;
+            await this.safe(() => api(`/inventory/${c.id}`, { method: 'DELETE' }));
+            this.refresh();
+        },
+
+        // ---------- Añadir ----------
+        openAdd(name = '') {
+            Object.assign(this.add, { open: true, query: name, names: [], prints: [], card_id: '', quantity: 1 });
+            if (!this.add.location_id && this.locations.length) this.add.location_id = String(this.locations[0].id);
+            if (name) this.loadPrints(name);
+        },
+        async suggest() {
+            if (this.add.query.length < 2) { this.add.names = []; return; }
+            await this.safe(async () => { this.add.names = (await api('/cards/autocomplete?q=' + encodeURIComponent(this.add.query))).names; });
+        },
+        async loadPrints(name) {
+            this.add.query = name; this.add.names = [];
+            await this.safe(async () => {
+                this.add.prints = (await api('/cards/prints?name=' + encodeURIComponent(name))).cards;
+                this.add.card_id = this.add.prints[0]?.id || '';
+            });
+        },
+        async saveAdd() {
+            const a = this.add;
+            await this.safe(async () => {
+                await api('/inventory', { method: 'POST', json: { card_id: a.card_id, location_id: Number(a.location_id), quantity: a.quantity, finish: a.finish, condition: a.condition, language: a.language || 'en' } });
+                this.toast('Carta añadida');
+                a.open = false;
+                this.refresh();
+            });
+        },
+
+        // ---------- Ubicaciones ----------
+        async createLocation() {
+            const n = this.newLoc;
+            await this.safe(async () => {
+                await api('/locations', { method: 'POST', json: { name: n.name, kind: n.kind, parent_id: n.parent_id ? Number(n.parent_id) : null } });
+                n.name = '';
+                this.loadLocations();
+            });
+        },
+        async renameLocation(l) {
+            const name = prompt('Nuevo nombre', l.name);
+            if (!name) return;
+            await this.safe(() => api(`/locations/${l.id}`, { method: 'PATCH', json: { name } }));
+            this.loadLocations();
+        },
+        async deleteLocation(l) {
+            let q = '';
+            if (l.cards) {
+                const opts = this.locationTree().filter(x => x.id !== l.id).map(x => `${x.id}: ${x.label}`).join('\n');
+                const to = prompt(`"${l.name}" tiene ${l.cards} cartas. Escribe el número de la ubicación a la que moverlas:\n${opts}`);
+                if (!to) return;
+                q = '?move_to=' + Number(to);
+            } else if (!confirm(`¿Borrar "${l.name}"?`)) return;
+            await this.safe(() => api(`/locations/${l.id}${q}`, { method: 'DELETE' }));
+            this.refresh();
+        },
+
+        // ---------- Mazos ----------
+        async loadDecks() { this.decks = await api('/decks'); },
+        async openDeck(id) { await this.safe(async () => { this.deck = await api(`/decks/${id}/check`); }); },
+        async createDeck() {
+            const d = this.newDeck;
+            await this.safe(async () => {
+                const deck = await api('/decks', { method: 'POST', json: { name: d.name, decklist: d.decklist, location_id: d.location_id ? Number(d.location_id) : null } });
+                Object.assign(d, { name: '', decklist: '', location_id: '' });
+                await Promise.all([this.loadDecks(), this.loadLocations()]);
+                this.openDeck(deck.id);
+            });
+        },
+        async editDeck() {
+            const current = await api(`/decks/${this.deck.deck_id}`);
+            const text = prompt('Decklist (una carta por línea)', current.decklist);
+            if (text == null) return;
+            await this.safe(() => api(`/decks/${this.deck.deck_id}`, { method: 'PATCH', json: { decklist: text } }));
+            this.loadDecks(); this.openDeck(this.deck.deck_id);
+        },
+        async deleteDeck() {
+            if (!confirm('¿Borrar la lista? Las cartas y su ubicación no se tocan.')) return;
+            await this.safe(() => api(`/decks/${this.deck.deck_id}`, { method: 'DELETE' }));
+            this.deck = null; this.loadDecks();
+        },
+        async pullDeck() {
+            await this.safe(async () => {
+                const r = await api(`/decks/${this.deck.deck_id}/pull`, { method: 'POST', json: { source_location_ids: this.pullFrom ? [Number(this.pullFrom)] : null } });
+                this.toast(`Movidas ${r.moved.reduce((s, m) => s + m.quantity, 0)} cartas. Faltan ${r.missing.reduce((s, m) => s + m.quantity, 0)}.`);
+                this.openDeck(this.deck.deck_id); this.refresh();
+            });
+        },
+
+        // ---------- Importar ----------
+        async importCsv() {
+            const file = this.$refs.csv.files[0];
+            if (!file || !this.importLoc) { this.importMsg = 'Elige un archivo y una ubicación.'; return; }
+            const fd = new FormData();
+            fd.append('file', file); fd.append('location_id', this.importLoc);
+            this.busy = true; this.importMsg = 'Importando... (las cartas nuevas se buscan en Scryfall, puede tardar un poco)';
+            try {
+                const r = await api('/import/csv', { method: 'POST', body: fd });
+                this.importMsg = `Importadas ${r.copies} copias (${r.rows} filas).` + (r.skipped.length ? ` No reconocidas: ${r.skipped.slice(0, 10).join(', ')}` : '') + (r.pending_catalog ? ` ${r.pending_catalog} cartas sin datos de Scryfall todavía: se completarán solas.` : '');
+                this.$refs.csv.value = '';
+                this.refresh();
+            } catch (e) { this.importMsg = e.message; }
+            this.busy = false;
+        },
+
+        // ---------- Actividad (incluye lo escaneado desde el móvil) ----------
+        async loadEvents(first) {
+            try {
+                const evs = await api('/events?since_id=' + this.lastEventId);
+                if (!evs.length) return;
+                this.lastEventId = evs[0].id;
+                this.events = [...evs, ...this.events].slice(0, 200);
+                if (!first) {
+                    evs.filter(e => e.source === 'mobile').forEach(e => this.toast('Escaneada: ' + e.card_name));
+                    if (evs.some(e => e.source === 'mobile')) this.refresh();
+                }
+            } catch (e) { /* sin conexión: se reintenta */ }
+        },
+        describe(e) {
+            const q = `${e.quantity}× ${e.card_name}${e.finish !== 'nonfoil' ? ' (' + e.finish + ')' : ''}`;
+            if (e.action === 'move') return `${q}: ${e.from || '?'} → ${e.to || '?'}`;
+            if (e.action === 'remove') return `${q} quitada de ${e.from || '?'}`;
+            return `${q} añadida a ${e.to || '?'}`;
+        },
+
+        async logout() { await api('/auth/logout', { method: 'POST' }); location.href = '/login'; },
+    };
+}
