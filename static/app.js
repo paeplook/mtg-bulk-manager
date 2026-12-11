@@ -43,6 +43,8 @@ function mtgApp() {
         inv: { total: 0, page: 1, per_page: 60, results: [] },
         card: null,
         where: { total: 0, copies: [] },
+        tr: { loading: false, data: null, error: '' },
+        showEs: false,
         add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1 },
         newLoc: { name: '', kind: 'box', parent_id: '' },
         decks: [], deck: null, newDeck: { name: '', decklist: '', location_id: '' }, pullFrom: '',
@@ -94,11 +96,37 @@ function mtgApp() {
         },
 
         // ---------- Carta ----------
-        async openCard(card) { this.card = card; await this.loadWhere(); },
+        async openCard(card) { this.card = card; this.loadTranslation(); await this.loadWhere(); },
         async openCardByName(name) {
             const w = await api('/where?name=' + encodeURIComponent(name));
-            if (w.copies.length) { this.card = w.copies[0].card; this.where = w; }
+            if (w.copies.length) { this.card = w.copies[0].card; this.where = w; this.loadTranslation(); }
             else this.openAdd(name);
+        },
+        async loadTranslation() {
+            const id = this.card.id;
+            this.showEs = false;
+            this.tr = { loading: true, data: null, error: '' };
+            try {
+                const data = await api(`/cards/${id}/translation?lang=es`);
+                if (this.card?.id === id) this.tr = { loading: false, data, error: '' };
+            } catch (e) {
+                if (this.card?.id === id) this.tr = { loading: false, data: null, error: e.message };
+            }
+        },
+        // Texto de reglas con los símbolos de maná ({T}, {2}{U}, {W/U}...) dibujados con la fuente mana.
+        rulesHtml(text) {
+            const esc = (text || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+            return esc.replace(/\{([^}]{1,5})\}/g, (_, sym) => {
+                const s = sym.toLowerCase().replace('/', '');
+                const cls = s === 't' ? 'tap' : s === 'q' ? 'untap' : s;
+                return `<i class="ms ms-cost ms-shadow ms-${cls}" title="{${sym}}"></i>`;
+            });
+        },
+        cardImage() {
+            const c = this.card;
+            if (!c) return '';
+            if (this.showEs && this.tr.data?.image_large) return this.tr.data.image_large;
+            return c.image_large || c.image_normal || c.image_small || '';
         },
         async loadWhere() { this.where = await api('/where?card_id=' + this.card.id); },
         async changeQty(c, delta) {

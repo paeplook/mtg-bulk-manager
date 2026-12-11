@@ -235,6 +235,8 @@ body {
     align-items: flex-start; justify-content: center; padding: 4vh 1rem; overflow-y: auto; }
 .modal { background: var(--bg-modal); border: 1px solid var(--border-color); border-radius: var(--radius-lg);
     width: 100%; max-width: 46rem; padding: 1.25rem; }
+.modal-card { max-width: 72rem; padding: 1.75rem; }
+@media (min-width: 768px) { .modal-backdrop { align-items: center; } }
 .status-here { color: #34d399; }
 .status-free { color: #fbbf24; }
 .status-other_deck { color: #f87171; }
