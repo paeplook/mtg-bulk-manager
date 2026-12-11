@@ -47,7 +47,7 @@ function mtgApp() {
         showEs: false,
         add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1 },
         newLoc: { name: '', kind: 'box', parent_id: '' },
-        decks: [], deck: null, newDeck: { name: '', decklist: '', location_id: '' }, pullFrom: '',
+        decks: [], deck: null, bulkDecks: { files: [], source: 'add', running: false, done: 0, results: [] }, deckView: 'list', deckHover: null, newDeck: { name: '', decklist: '', location_id: '', add: true }, pullFrom: '',
         importLoc: '', importMsg: '',
         events: [], lastEventId: 0, toasts: [],
 
@@ -202,13 +202,95 @@ function mtgApp() {
 
         // ---------- Mazos ----------
         async loadDecks() { this.decks = await api('/decks'); },
-        async openDeck(id) { await this.safe(async () => { this.deck = await api(`/decks/${id}/check`); }); },
+        async openDeck(id) {
+            await this.safe(async () => { this.deck = await api(`/decks/${id}/check`); this.deckHover = null; });
+        },
+        deckGroupLabels: {
+            Commander: 'Comandante', Creature: 'Criaturas', Planeswalker: 'Planeswalkers', Battle: 'Batallas',
+            Instant: 'Instantáneos', Sorcery: 'Conjuros', Artifact: 'Artefactos', Enchantment: 'Encantamientos',
+            Land: 'Tierras', Other: 'Otras', Sideboard: 'Banquillo',
+        },
+        deckGroups(sortBy) {
+            if (!this.deck) return [];
+            const order = this.deck.categories || Object.keys(this.deckGroupLabels);
+            const byName = (a, b) => a.card_name.localeCompare(b.card_name);
+            const byCmc = (a, b) => (a.cmc ?? 99) - (b.cmc ?? 99) || byName(a, b);
+            return order.map(cat => {
+                const cards = this.deck.cards.filter(c => (c.category || 'Other') === cat).sort(sortBy === 'cmc' ? byCmc : byName);
+                return { cat, label: this.deckGroupLabels[cat] || cat, cards, count: cards.reduce((n, c) => n + c.needed, 0) };
+            }).filter(g => g.cards.length);
+        },
+        deckPreview() {
+            if (this.deckHover) return this.deckHover;
+            const cards = this.deck?.cards || [];
+            return cards.find(c => c.board === 'commander' && (c.image_normal || c.image)) || cards.find(c => c.image_normal || c.image) || null;
+        },
+        deckStatus(c) {
+            if (c.in_deck >= c.needed) return 'here';
+            if (c.in_deck + c.free >= c.needed) return 'free';
+            if (c.in_other_decks) return 'other_deck';
+            return 'missing';
+        },
+        deckStatusShort(c) {
+            return { here: 'En el mazo', free: 'Libre', other_deck: 'En otro mazo', missing: 'No la tienes' }[this.deckStatus(c)];
+        },
+        deckStatusText(c) {
+            const parts = [];
+            if (c.in_deck) parts.push(`${c.in_deck} en este mazo`);
+            if (c.free) parts.push(`${c.free} libres`);
+            if (c.in_other_decks) parts.push(`${c.in_other_decks} en otros mazos`);
+            if (c.missing) parts.push(`faltan ${c.missing}`);
+            return `${c.card_name}: ${parts.join(' · ') || 'no la tienes'}`;
+        },
+        async openDeckCard(c) {
+            if (c.places.length || !c.card_id) return this.openCardByName(c.card_name);
+            await this.safe(async () => { this.openCard(await api('/cards/' + c.card_id)); });
+        },
+        pickDeckFiles(ev) {
+            this.bulkDecks.files = [...ev.target.files];
+            this.bulkDecks.results = [];
+            this.bulkDecks.done = 0;
+        },
+        // Crea un mazo por cada .txt y, si se elige una ubicación de origen, mueve allí sus copias.
+        async importDecks() {
+            const b = this.bulkDecks;
+            if (!b.files.length || b.running) return;
+            b.running = true; b.done = 0; b.results = [];
+            for (const file of b.files) {
+                const name = file.name.replace(/\.[^.]+$/, '');
+                const row = { name, cards: 0, moved: 0, missing: 0, added: null, notFound: [], error: '' };
+                try {
+                    const add = b.source === 'add';
+                    const deck = await api('/decks', { method: 'POST', json: { name, decklist: await file.text(), location_id: null, add_to_collection: add } });
+                    row.cards = deck.cards;
+                    if (add) { row.added = deck.collection.added; row.notFound = deck.collection.not_found; }
+                    else if (b.source) {
+                        const r = await api(`/decks/${deck.id}/pull`, { method: 'POST', json: { source_location_ids: [Number(b.source)] } });
+                        row.moved = r.moved.reduce((n, m) => n + m.quantity, 0);
+                        row.missing = r.missing.reduce((n, m) => n + m.quantity, 0);
+                    }
+                } catch (e) { row.error = e.message; }
+                b.results.push(row); b.done++;
+            }
+            b.running = false; b.files = [];
+            this.$refs.deckFiles.value = '';
+            this.loadDecks(); this.loadLocations(); this.refresh();
+        },
+        async loadDeckFile(ev) {
+            const file = ev.target.files[0];
+            ev.target.value = '';
+            if (!file) return;
+            this.newDeck.decklist = await file.text();
+            if (!this.newDeck.name) this.newDeck.name = file.name.replace(/\.[^.]+$/, '');
+        },
         async createDeck() {
             const d = this.newDeck;
             await this.safe(async () => {
-                const deck = await api('/decks', { method: 'POST', json: { name: d.name, decklist: d.decklist, location_id: d.location_id ? Number(d.location_id) : null } });
+                const deck = await api('/decks', { method: 'POST', json: { name: d.name, decklist: d.decklist, location_id: d.location_id ? Number(d.location_id) : null, add_to_collection: d.add } });
                 Object.assign(d, { name: '', decklist: '', location_id: '' });
+                if (deck.collection) this.toast(`${deck.collection.added} cartas añadidas a tu colección` + (deck.collection.not_found.length ? ` · no encontradas: ${deck.collection.not_found.join(', ')}` : ''));
                 await Promise.all([this.loadDecks(), this.loadLocations()]);
+                this.refresh();
                 this.openDeck(deck.id);
             });
         },
