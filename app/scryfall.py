@@ -124,6 +124,28 @@ def sets() -> dict[str, dict]:
     return out or _sets_cache["data"]
 
 
+_icon_cache: dict[str, Optional[bytes]] = {}
+
+
+def set_icon_svg(code: str) -> Optional[bytes]:
+    """SVG del símbolo de una edición, guardado en memoria. Se sirve desde nuestra web para poder
+    colorearlo con CSS (máscara) según la rareza sin depender de cabeceras CORS de otro dominio."""
+    code = code.lower()
+    if code in _icon_cache:
+        return _icon_cache[code]
+    url = (_sets_cache["data"].get(code) or {}).get("icon") or f"https://svgs.scryfall.io/sets/{quote(code)}.svg"
+    if not url.startswith("https://svgs.scryfall.io/"):
+        return None
+    try:
+        res = client.session.get(url, timeout=10, headers={"Accept": "image/svg+xml"})
+        svg = res.content if res.status_code == 200 and b"<svg" in res.content[:500] else None
+    except requests.RequestException:
+        return None  # sin guardar: se reintenta en la próxima petición
+    if len(_icon_cache) < 3000:
+        _icon_cache[code] = svg
+    return svg
+
+
 def chunked(items: Iterable, size: int):
     batch = []
     for item in items:

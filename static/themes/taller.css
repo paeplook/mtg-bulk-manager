@@ -70,4 +70,3 @@ body { font-family: "Plex Sans", system-ui, sans-serif; background: var(--bg); c
 .curve-track i { border-radius: 2px 2px 0 0; } .hbar-track { height: 6px; border-radius: 0; } .hbar-track i { border-radius: 0; }
 .stat-tile b { font-family: "Source Serif", Georgia, serif; }
 .set-icon img { filter: invert(1) brightness(.9); }
-.tile-set img { filter: invert(1) brightness(.9); }

@@ -1,3 +1,4 @@
+import re
 from collections import OrderedDict
 from typing import Optional
 
@@ -64,6 +65,16 @@ def _descendants(db: Session, user_id: int, location_id: int) -> list[int]:
 def _letters(values: list[str]):
     """Array de letras de color con el mismo tipo que la columna (varchar(1)[])."""
     return cast(array(values), ARRAY(String(1)))
+
+
+@router.get("/set-icons/{code}.svg")
+def set_icon(code: str, user: User = Depends(get_current_user)):
+    if not re.fullmatch(r"[a-z0-9]{2,8}", code.lower()):
+        raise HTTPException(status_code=404, detail="Edición no válida.")
+    svg = scryfall.set_icon_svg(code)
+    if svg is None:
+        raise HTTPException(status_code=404, detail="Sin icono.")
+    return Response(content=svg, media_type="image/svg+xml", headers={"Cache-Control": "private, max-age=604800"})
 
 
 @router.get("/sets")

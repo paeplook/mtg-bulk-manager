@@ -139,6 +139,7 @@ function mtgApp() {
         async loadStats() { this.stats = await api('/stats'); },
         async refresh() { await Promise.all([this.loadLocations(), this.loadStats(), this.search(this.inv.page)]); if (this.card) this.loadWhere(); },
 
+        rarityLabel(r) { return (this.rarities.find(x => x.id === r) || {}).label || 'Especial'; },
         // Cambiar de página vuelve arriba para ver las cartas nuevas desde el principio.
         async goPage(page) {
             await this.search(page);

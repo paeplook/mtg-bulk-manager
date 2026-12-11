@@ -262,5 +262,11 @@ button:disabled, .btn-primary:disabled, .btn-ghost:disabled { opacity: .4; curso
 
 /* Edición y número debajo del nombre en la cuadrícula de Colección */
 .tile-set { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; color: var(--text-2); min-width: 0; }
-.tile-set img { width: 14px; height: 14px; object-fit: contain; flex: none; }
+/* Símbolo de edición coloreado por rareza: el SVG hace de máscara y el color va de fondo. */
+.set-sym { display: inline-block; width: 15px; height: 15px; flex: none; background: var(--text);
+    -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.set-sym.r-uncommon { background: linear-gradient(135deg, #5f6870 0%, #c9d2dc 50%, #5f6870 100%); }
+.set-sym.r-rare { background: linear-gradient(135deg, #8a6a1c 0%, #f0d27c 50%, #8a6a1c 100%); }
+.set-sym.r-mythic { background: linear-gradient(135deg, #b2321a 0%, #f6a12d 50%, #b2321a 100%); }
+.set-sym.r-special, .set-sym.r-bonus { background: linear-gradient(135deg, #5b2a7a 0%, #c48be0 50%, #5b2a7a 100%); }
 .tile-set span { white-space: nowrap; }
