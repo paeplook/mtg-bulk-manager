@@ -237,6 +237,12 @@ body {
     width: 100%; max-width: 46rem; padding: 1.25rem; }
 .modal-card { max-width: 72rem; padding: 1.75rem; }
 @media (min-width: 768px) { .modal-backdrop { align-items: center; } }
+.where-row { display: flex; align-items: center; gap: .6rem; font-size: .75rem; background: #18181b;
+    border: 1px solid transparent; border-radius: .6rem; padding: .4rem .6rem; }
+.where-row { flex-wrap: wrap; }
+.where-info { flex: 1 1 12rem; min-width: 0; }
+.where-actions { display: flex; align-items: center; gap: .25rem; margin-left: auto; }
+.where-row-current { border-color: rgba(245, 158, 11, .35); }
 .status-missing { color: #71717a; }
 .deck-columns { columns: 1; column-gap: 1.25rem; }
 @media (min-width: 900px) { .deck-columns { columns: 2; } }

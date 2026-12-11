@@ -44,6 +44,7 @@ function mtgApp() {
         card: null,
         where: { total: 0, copies: [] },
         tr: { loading: false, data: null, error: '' },
+        whereLoc: null, whereAll: false,
         showEs: false,
         add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1 },
         newLoc: { name: '', kind: 'box', parent_id: '' },
@@ -96,10 +97,29 @@ function mtgApp() {
         },
 
         // ---------- Carta ----------
-        async openCard(card) { this.card = card; this.loadTranslation(); await this.loadWhere(); },
+        async openCard(card) { this.card = card; this.whereLoc = null; this.whereAll = false; this.loadTranslation(); await this.loadWhere(); },
+        // Resumen de "¿Dónde está?": copias por ubicación, de más a menos.
+        whereSummary() {
+            const by = {};
+            for (const c of this.where.copies) {
+                by[c.location_id] ??= { id: c.location_id, name: c.location, qty: 0 };
+                by[c.location_id].qty += c.quantity;
+            }
+            return Object.values(by).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name));
+        },
+        whereFiltered() {
+            const id = this.card?.id;
+            return this.where.copies
+                .filter(c => !this.whereLoc || c.location_id === this.whereLoc)
+                .slice().sort((a, b) => (b.card.id === id) - (a.card.id === id) || a.location.localeCompare(b.location));
+        },
+        whereRows() {
+            const rows = this.whereFiltered();
+            return this.whereAll ? rows : rows.slice(0, 8);
+        },
         async openCardByName(name) {
             const w = await api('/where?name=' + encodeURIComponent(name));
-            if (w.copies.length) { this.card = w.copies[0].card; this.where = w; this.loadTranslation(); }
+            if (w.copies.length) { this.card = w.copies[0].card; this.where = w; this.whereLoc = null; this.whereAll = false; this.loadTranslation(); }
             else this.openAdd(name);
         },
         async loadTranslation() {
