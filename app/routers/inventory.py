@@ -24,9 +24,14 @@ _PRICE = case((InventoryItem.proxy.is_(True), null()),
               else_=Card.price_eur)
 
 
+def _set_icon(code: str) -> Optional[str]:
+    """Icono de la edición desde la lista de ediciones de Scryfall en memoria (sin ir a la red)."""
+    return (scryfall._sets_cache["data"].get(code or "") or {}).get("icon")
+
+
 def card_out(card: Card) -> dict:
     return {"id": card.id, "oracle_id": card.oracle_id, "name": card.name, "printed_name": card.printed_name,
-            "set_code": card.set_code, "set_name": card.set_name, "collector_number": card.collector_number,
+            "set_code": card.set_code, "set_name": card.set_name, "set_icon": _set_icon(card.set_code), "collector_number": card.collector_number,
             "rarity": card.rarity, "colors": card.colors or [], "color_identity": card.color_identity or [],
             "type_line": card.type_line, "mana_cost": card.mana_cost, "cmc": card.cmc, "lang": card.lang,
             "image_small": card.image_small, "image_normal": card.image_normal,
@@ -158,6 +163,10 @@ def search_inventory(
     ids = [r[0] for r in db.execute(
         select(grouped.c.card_id).order_by(*order).offset((page - 1) * per_page).limit(per_page))]
 
+    try:
+        scryfall.sets()  # carga (una vez al día) los iconos de las ediciones
+    except scryfall.ScryfallError:
+        pass
     results: "OrderedDict[str, dict]" = OrderedDict((i, None) for i in ids)
     if ids:
         rows = db.execute(

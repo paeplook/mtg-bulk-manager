@@ -192,6 +192,10 @@
                         <span class="qty-badge" x-show="r.quantity > 1" x-text="'×' + r.quantity"></span>
                     </div>
                     <div class="mt-2 text-[13px] text-zinc-100 truncate" x-text="r.card.name"></div>
+                    <div class="tile-set" :title="r.card.set_name || ''">
+                        <img :src="r.card.set_icon || `https://svgs.scryfall.io/sets/${r.card.set_code}.svg`" alt="" loading="lazy" @error="$el.style.visibility = 'hidden'">
+                        <span x-text="r.card.set_code.toUpperCase()"></span><span class="faint" x-text="'#' + r.card.collector_number"></span>
+                    </div>
                     <div class="text-xs faint truncate" x-text="r.copies.map(c => c.location).filter((v,i,a)=>a.indexOf(v)===i).join(', ')"></div>
                 </button>
             </template>
