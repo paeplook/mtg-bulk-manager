@@ -58,13 +58,21 @@ def import_csv(db: Session, user_id: int, content: bytes, location: Location) ->
     for _, row in df.iterrows():
         rows.append({k: _val(row, c) for k, c in cols.items()})
 
-    # 1) Completar el catálogo de golpe (75 cartas por petición a Scryfall).
-    ids = [r["scryfall_id"] for r in rows if r["scryfall_id"]]
-    incomplete = catalog.ensure_cards(db, ids)
+    # 1) Las cartas nuevas entran con los datos del CSV; Scryfall las completa en segundo plano
+    #    (imagen, tipo, colores, precio) para que la importación sea rápida y no dependa de la red.
+    ids = list(dict.fromkeys(r["scryfall_id"] for r in rows if r["scryfall_id"]))
+    known = set()
+    for chunk in range(0, len(ids), 1000):
+        known |= set(db.scalars(select(Card.id).where(Card.id.in_(ids[chunk:chunk + 1000]))))
+    incomplete = set()
     for r in rows:
-        if r["scryfall_id"] and (r["scryfall_id"] in incomplete) and not db.get(Card, r["scryfall_id"]):
-            catalog.ensure_placeholder(db, r["scryfall_id"], r["name"], r["set_code"], r["set_name"],
+        cid = r["scryfall_id"]
+        if cid and cid not in known:
+            catalog.ensure_placeholder(db, cid, r["name"], r["set_code"], r["set_name"],
                                        r["number"], r["rarity"].lower() or None)
+            known.add(cid)
+            incomplete.add(cid)
+    db.flush()
 
     # 2) Filas sin Scryfall ID: buscar por edición + número.
     added = cards = 0

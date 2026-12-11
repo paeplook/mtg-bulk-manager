@@ -1,5 +1,6 @@
 """Catálogo local de cartas (tabla `cards`) alimentado desde Scryfall."""
 import logging
+import threading
 from datetime import date, datetime, timezone
 from typing import Optional
 
@@ -91,6 +92,22 @@ def ensure_placeholder(db: Session, card_id: str, name: str, set_code: str, set_
     db.execute(stmt.on_conflict_do_nothing(index_elements=["id"]))
 
 
+def _fetch_into_catalog(db: Session, ids: list[str]) -> set[str]:
+    """Pide a Scryfall las cartas en lotes de 75. Un lote que falla no tumba los demás.
+    Devuelve los ids que siguen sin datos."""
+    missing = set(ids)
+    for chunk in scryfall.chunked(ids, 75):
+        try:
+            found = scryfall.collection([{"id": i} for i in chunk])
+        except scryfall.ScryfallError as exc:
+            log.warning("Scryfall falló en un lote de %s cartas: %s", len(chunk), exc)
+            continue
+        upsert_cards(db, found)
+        db.commit()
+        missing -= {c["id"] for c in found}
+    return missing
+
+
 def ensure_cards(db: Session, card_ids: list[str]) -> set[str]:
     """Se asegura de que las cartas existen en el catálogo. Devuelve las que siguen sin datos completos."""
     ids = list(dict.fromkeys(i for i in card_ids if i))
@@ -98,14 +115,25 @@ def ensure_cards(db: Session, card_ids: list[str]) -> set[str]:
         return set()
     known = set(db.scalars(select(Card.id).where(Card.id.in_(ids), Card.complete.is_(True))))
     missing = [i for i in ids if i not in known]
-    if missing:
-        try:
-            found = scryfall.collection([{"id": i} for i in missing])
-            upsert_cards(db, found)
-            missing = [i for i in missing if i not in {c["id"] for c in found}]
-        except scryfall.ScryfallError as exc:
-            log.warning("No se pudo completar el catálogo desde Scryfall: %s", exc)
-    return set(missing)
+    return _fetch_into_catalog(db, missing) if missing else set()
+
+
+_complete_lock = threading.Lock()
+
+
+def complete_pending(db: Session) -> tuple[int, int]:
+    """Completa con Scryfall las cartas que solo tienen los datos del CSV (imagen, tipo, colores, precio).
+    Devuelve (completadas, pendientes)."""
+    if not _complete_lock.acquire(blocking=False):
+        return 0, -1  # ya hay otra pasada en marcha
+    try:
+        ids = list(db.scalars(select(Card.id).where(Card.complete.is_(False))))
+        if not ids:
+            return 0, 0
+        missing = _fetch_into_catalog(db, ids)
+        return len(ids) - len(missing), len(missing)
+    finally:
+        _complete_lock.release()
 
 
 def get_or_fetch(db: Session, card_id: str) -> Optional[Card]:

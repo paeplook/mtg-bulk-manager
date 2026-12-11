@@ -1,12 +1,11 @@
 """Punto de entrada: `uvicorn main:app`."""
 import logging
 
-from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app import config
+from app import config, jobs
 from app.db import engine, session_scope
 from app.routers import auth, cards, decks, imports, inventory, locations, pages, scans
 
@@ -26,29 +25,16 @@ def run_migrations() -> None:
     command.upgrade(Config("alembic.ini"), "head")
 
 
-def update_prices() -> None:
-    from app.services.catalog import refresh_prices
-
-    with session_scope() as db:
-        n = refresh_prices(db)
-    log.info("Precios actualizados: %s cartas", n)
-
-
-scheduler = BackgroundScheduler(timezone="UTC")
-
-
 @app.on_event("startup")
 def startup() -> None:
     if config.RUN_MIGRATIONS:
         run_migrations()
-    scheduler.add_job(update_prices, "cron", hour=config.PRICE_UPDATE_HOUR, minute=0, id="prices",
-                      replace_existing=True)
-    scheduler.start()
+    jobs.start()
 
 
 @app.on_event("shutdown")
 def shutdown() -> None:
-    scheduler.shutdown(wait=False)
+    jobs.stop()
 
 
 @app.get("/health", include_in_schema=False)
