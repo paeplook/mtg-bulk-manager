@@ -27,9 +27,15 @@ def parse_decklist(text: str) -> list[dict]:
     merged: dict[tuple[str, str], dict] = {}
     for raw in text.splitlines():
         line = raw.strip()
-        if not line or line.startswith(("//", "#")):
+        if not line:
+            # En Manabox el comandante va solo arriba y una línea en blanco lo separa del resto.
+            if board == "commander":
+                board = "main"
             continue
-        header = line.rstrip(":").strip().lower()
+        # Manabox exporta las secciones como "// COMMANDER", "// SIDEBOARD"...
+        header = line.lstrip("/#").rstrip(":").strip().lower()
+        if line.startswith(("//", "#")) and header not in _HEADERS:
+            continue
         if header in _HEADERS:
             board = _HEADERS[header]
             continue

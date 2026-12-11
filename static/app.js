@@ -203,6 +203,13 @@ function mtgApp() {
         // ---------- Mazos ----------
         async loadDecks() { this.decks = await api('/decks'); },
         async openDeck(id) { await this.safe(async () => { this.deck = await api(`/decks/${id}/check`); }); },
+        async loadDeckFile(ev) {
+            const file = ev.target.files[0];
+            ev.target.value = '';
+            if (!file) return;
+            this.newDeck.decklist = await file.text();
+            if (!this.newDeck.name) this.newDeck.name = file.name.replace(/\.[^.]+$/, '');
+        },
         async createDeck() {
             const d = this.newDeck;
             await this.safe(async () => {

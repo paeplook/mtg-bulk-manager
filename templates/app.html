@@ -171,6 +171,10 @@
             <div class="panel-card p-3 space-y-2">
                 <h3 class="text-sm font-bold text-white">Nuevo mazo</h3>
                 <input class="field" placeholder="Nombre del mazo" x-model="newDeck.name">
+                <label class="btn-ghost cursor-pointer text-center block w-full">
+                    Subir .txt de decklist (Manabox, Moxfield, Arena...)
+                    <input type="file" accept=".txt,.dek,.dck,text/plain" class="hidden" @change="loadDeckFile($event)">
+                </label>
                 <textarea class="field h-40 font-mono" placeholder="Pega la decklist (1 Sol Ring, 1x Counterspell (MH2) 267, Commander/Sideboard...)" x-model="newDeck.decklist"></textarea>
                 <select class="field" x-model="newDeck.location_id">
                     <option value="">Crear su ubicación dentro de "Mazos"</option>
