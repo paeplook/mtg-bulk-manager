@@ -139,6 +139,11 @@ function mtgApp() {
         async loadStats() { this.stats = await api('/stats'); },
         async refresh() { await Promise.all([this.loadLocations(), this.loadStats(), this.search(this.inv.page)]); if (this.card) this.loadWhere(); },
 
+        // Cambiar de página vuelve arriba para ver las cartas nuevas desde el principio.
+        async goPage(page) {
+            await this.search(page);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
         async search(page) {
             const p = new URLSearchParams({ sort: this.f.sort, page, per_page: 60 });
             if (this.f.q) p.set('q', this.f.q);

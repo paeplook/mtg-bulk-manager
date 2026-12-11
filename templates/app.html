@@ -217,9 +217,9 @@
         </div>
 
         <div class="flex justify-center items-center gap-3 pt-2" x-show="view !== 'sets' && inv.total > inv.per_page">
-            <button class="btn-ghost" :disabled="inv.page <= 1" @click="search(inv.page - 1)">Anterior</button>
+            <button class="btn-ghost" :disabled="inv.page <= 1" @click="goPage(inv.page - 1)">Anterior</button>
             <span class="text-[13px] faint num" x-text="`Página ${inv.page} de ${Math.ceil(inv.total / inv.per_page)}`"></span>
-            <button class="btn-ghost" :disabled="inv.page * inv.per_page >= inv.total" @click="search(inv.page + 1)">Siguiente</button>
+            <button class="btn-ghost" :disabled="inv.page * inv.per_page >= inv.total" @click="goPage(inv.page + 1)">Siguiente</button>
         </div>
         <div x-show="view !== 'sets' && !inv.results.length" class="text-center py-16 space-y-3">
             <p class="h-section">No hay cartas con estos filtros</p>
