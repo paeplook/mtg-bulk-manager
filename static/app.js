@@ -222,6 +222,7 @@ function mtgApp() {
         },
         legalSummary() {
             if (!this.legal.data) return 'Pulsa para ver en qué formatos es legal';
+            if (!this.legalRows().length) return 'Scryfall no tiene datos de legalidad para esta carta';
             const legal = this.legalRows().filter(f => f.status === 'legal').map(f => f.label);
             return legal.length ? `Legal en ${legal.length} formatos` : 'No es legal en ningún formato';
         },
