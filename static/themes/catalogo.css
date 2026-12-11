@@ -1,0 +1,66 @@
+/* Estilo A: "Catálogo". Papel claro, tinta, serifa y filetes, como una guía de precios impresa. */
+@import url(_fonts.css);
+:root {
+    --bg: #f2eee4; --surface: #faf7f0; --surface-2: #ece6d8; --surface-3: #e3dccb;
+    --line: #d8cfbd; --line-strong: #c4b9a3;
+    --text: #1f1b16; --text-2: #5e564b; --text-3: #8a8174;
+    --accent: #8e2d22; --accent-hover: #a5372a; --accent-soft: rgba(142,45,34,.08);
+    --danger: #a5372a; --ok: #2f6b3a; --bg-modal: #faf7f0;
+    --radius-lg: 3px; --radius-md: 3px; --radius-sm: 2px;
+}
+body { font-family: "Plex Sans", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+.h-page, .h-section, h1, h2, h3, .card-tile .text-\[13px\], .serif { font-family: "Source Serif", Georgia, serif; }
+.h-page { font-size: 2rem; font-weight: 600; letter-spacing: -0.015em; }
+.h-section { font-size: 1.1rem; font-weight: 600; }
+.label { font-variant: small-caps; text-transform: lowercase !important; letter-spacing: .08em; font-size: .85rem; color: var(--text-2); }
+/* Colores de Tailwind pensados para fondo oscuro */
+.text-zinc-50, .text-zinc-100, .text-zinc-200, .text-white { color: var(--text) !important; }
+.text-zinc-300 { color: var(--text-2) !important; }
+.text-red-400 { color: var(--danger) !important; }
+.text-amber-400 { color: #8a5a0f !important; }
+.bg-white\/\[\.02\] { background: transparent !important; }
+.border-white\/5, .divide-white\/5 > * + * { border-color: var(--line) !important; }
+.hover\:bg-white\/\[\.03\]:hover { background: var(--surface-2) !important; }
+.\!bg-white\/\[\.06\] { background: var(--surface-2) !important; box-shadow: inset 2px 0 0 var(--accent); }
+.bg-black\/80 { background: rgba(250,247,240,.94) !important; color: var(--text) !important; }
+:focus-visible { outline-color: var(--accent); }
+
+.app-header { background: var(--bg); backdrop-filter: none; border-bottom: 3px double var(--line-strong); }
+.logo-mark { border-radius: 50%; border: 1.5px solid var(--accent); background: transparent; color: var(--accent);
+    font-family: "Source Serif", serif; font-style: italic; font-weight: 400; font-size: 1rem; }
+.app-header a[href="/"] > span:last-child { font-family: "Source Serif", serif; font-size: 1.15rem; font-weight: 600; letter-spacing: -.01em; }
+.nav-tab { border-radius: 0; padding: 6px 2px; margin: 0 8px; color: var(--text-2); border-bottom: 2px solid transparent; }
+.nav-tab .icon { display: none; }
+.nav-tab-on { background: none; color: var(--text); border-bottom-color: var(--accent); }
+.panel-card { background: var(--surface); border-color: var(--line); box-shadow: none; }
+.field { background: var(--surface); border-color: var(--line-strong); border-radius: 2px; color: var(--text); }
+.field:focus { border-color: var(--text); }
+.btn-primary { background: var(--text); color: var(--surface); border-radius: 2px; font-weight: 500; }
+.btn-primary:hover { background: var(--accent); }
+.btn-ghost { border-radius: 2px; border-color: var(--line-strong); color: var(--text); }
+.btn-ghost:hover { background: var(--surface-2); }
+.btn-icon { border-radius: 2px; color: var(--text-2); }
+.chip { border-radius: 2px; color: var(--text-2); border-color: var(--line-strong); }
+.chip-on { background: var(--text); color: var(--surface); border-color: var(--text); }
+.chip-on .ms { filter: none; }
+.tag { border-radius: 2px; background: transparent; border: 1px solid var(--line); font-variant: small-caps; text-transform: lowercase; letter-spacing: .05em; }
+.divider-v { background: var(--line-strong); }
+.card-img { background: var(--surface-2); box-shadow: 0 1px 2px rgba(60,40,20,.18); }
+.card-tile:hover .card-img, .deck-tile:hover .card-img { box-shadow: 0 0 0 2px var(--text); }
+.qty-badge { background: var(--surface); color: var(--text); border: 1px solid var(--line-strong); border-radius: 2px;
+    font-family: "Source Serif", serif; font-weight: 600; backdrop-filter: none; }
+.modal-backdrop { background: rgba(40,32,22,.45); backdrop-filter: none; }
+.modal { border-color: var(--line-strong); box-shadow: 0 30px 60px -20px rgba(60,40,20,.35); }
+.menu-pop { background: var(--surface); border-color: var(--line-strong); box-shadow: 0 10px 30px -10px rgba(60,40,20,.3); }
+.menu-item:hover { background: var(--surface-2); }
+.where-row { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.where-row-current { box-shadow: inset 2px 0 0 var(--accent); }
+.deck-row:hover, .deck-row:focus { background: var(--surface-2); }
+.status-free { color: #a8741a; }
+.status-missing { color: var(--text-3); }
+.toast { background: var(--text); color: var(--surface); border: 0; }
+.bottom-nav { background: var(--bg); border-top: 3px double var(--line-strong); backdrop-filter: none; }
+.bottom-nav button.on { color: var(--text); } .bottom-nav button.on .icon { color: var(--accent); }
+.table th { font-variant: small-caps; text-transform: lowercase; letter-spacing: .06em; font-size: .85rem; color: var(--text-2); border-bottom: 1px solid var(--line-strong); }
+.table td { border-color: var(--line); }
+.ms-cost { box-shadow: none !important; }

@@ -15,11 +15,11 @@ async function api(path, opts = {}) {
 function mtgApp() {
     return {
         tabs: [
-            { id: 'collection', label: 'Colección' },
-            { id: 'locations', label: 'Ubicaciones' },
-            { id: 'decks', label: 'Mazos' },
-            { id: 'import', label: 'Importar' },
-            { id: 'activity', label: 'Actividad' },
+            { id: 'collection', label: 'Colección', icon: 'grid' },
+            { id: 'locations', label: 'Ubicaciones', icon: 'box' },
+            { id: 'decks', label: 'Mazos', icon: 'layers' },
+            { id: 'import', label: 'Importar', icon: 'upload' },
+            { id: 'activity', label: 'Actividad', icon: 'clock' },
         ],
         rarities: [
             { id: 'common', label: 'Común' }, { id: 'uncommon', label: 'Infrecuente' },
@@ -36,6 +36,7 @@ function mtgApp() {
         ],
         tab: 'collection',
         view: 'grid',
+        filtersOpen: false,
         busy: false,
         stats: { unique_cards: 0, total_cards: 0, value_eur: 0 },
         locations: [],
@@ -368,6 +369,17 @@ function mtgApp() {
             if (e.action === 'move') return `${q}: ${e.from || '?'} → ${e.to || '?'}`;
             if (e.action === 'remove') return `${q} quitada de ${e.from || '?'}`;
             return `${q} añadida a ${e.to || '?'}`;
+        },
+
+        // Estilo visual (catalogo = claro, taller = oscuro): se guarda en la cuenta del usuario.
+        tema: document.documentElement.dataset.tema === 'taller' ? 'taller' : 'catalogo',
+        async setTema(t) {
+            this.tema = t;
+            localStorage.setItem('tema', t);
+            document.documentElement.dataset.tema = t;
+            document.getElementById('tema-css').href = `/static/themes/${t}.css`;
+            document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'taller' ? '#111110' : '#f2eee4');
+            await this.safe(() => api('/auth/me', { method: 'PATCH', json: { theme: t } }));
         },
 
         async logout() { await api('/auth/logout', { method: 'POST' }); location.href = '/login'; },

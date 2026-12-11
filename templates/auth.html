@@ -3,40 +3,45 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ 'Entrar' if mode == 'login' else 'Crear cuenta' }} · MTG Collection Suite</title>
+    <title>{{ 'Entrar' if mode == 'login' else 'Crear cuenta' }} · Colección MTG</title>
     <link href="/static/tailwind.css" rel="stylesheet" />
     <link href="/static/style.css" rel="stylesheet" />
+    <link id="tema-css" href="/static/themes/catalogo.css" rel="stylesheet" />
+    <script>/* Sin sesión: se usa el último estilo de esta cuenta en este navegador. */
+        (function () { if (localStorage.getItem('tema') === 'taller') document.getElementById('tema-css').href = '/static/themes/taller.css'; })();</script>
     <link rel="manifest" href="/manifest.webmanifest">
-    <meta name="theme-color" content="#111115">
+    <meta name="theme-color" content="#0b0b0d">
 </head>
 <body class="min-h-screen flex items-center justify-center px-4">
-    <div class="panel-card w-full max-w-sm p-6 space-y-5">
-        <div class="text-center space-y-1">
-            <div class="mx-auto w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-600"></div>
-            <h1 class="text-lg font-extrabold text-white">MTG Collection Suite</h1>
-            <p class="text-xs text-zinc-400">{{ 'Entra en tu colección' if mode == 'login' else 'Crea tu cuenta y tu colección' }}</p>
+    <div class="w-full max-w-sm space-y-6">
+        <div class="text-center space-y-3">
+            <span class="logo-mark !w-10 !h-10 !text-base">M</span>
+            <h1 class="h-page">{{ 'Entra en tu colección' if mode == 'login' else 'Crea tu cuenta' }}</h1>
+            <p class="text-[13px] faint">{{ 'Tus cartas, dónde están y qué te falta para cada mazo.' if mode == 'login' else 'Cada cuenta tiene su propia colección.' }}</p>
         </div>
+        <div class="panel-card p-6 space-y-4">
         {% if mode == 'register' and not allow_registration %}
-        <p class="text-xs text-center text-zinc-400">El registro está cerrado.</p>
+        <p class="text-[13px] text-center faint">El registro está cerrado.</p>
         {% else %}
         <form id="auth-form" class="space-y-3">
             {% if mode == 'register' %}
             <input name="email" type="email" required placeholder="Correo" autocomplete="email" class="field">
             <input name="username" required placeholder="Nombre de usuario" autocomplete="username" class="field">
-            <input name="password" type="password" required minlength="10" placeholder="Contraseña (mínimo 10 caracteres)" autocomplete="new-password" class="field">
+            <input name="password" type="password" required minlength="10" placeholder="Contraseña, mínimo 10 caracteres" autocomplete="new-password" class="field">
             {% else %}
             <input name="login" required placeholder="Correo o usuario" autocomplete="username" class="field">
             <input name="password" type="password" required placeholder="Contraseña" autocomplete="current-password" class="field">
             {% endif %}
             <button class="btn-primary w-full" type="submit">{{ 'Entrar' if mode == 'login' else 'Crear cuenta' }}</button>
-            <p id="auth-error" class="text-xs text-red-400 text-center hidden"></p>
+            <p id="auth-error" class="text-[13px] text-red-400 text-center hidden" role="alert"></p>
         </form>
         {% endif %}
-        <p class="text-xs text-center text-zinc-400">
+        </div>
+        <p class="text-[13px] text-center faint">
             {% if mode == 'login' %}
-                {% if allow_registration %}¿No tienes cuenta? <a href="/register" class="text-amber-400">Créala</a>{% endif %}
+                {% if allow_registration %}¿No tienes cuenta? <a href="/register" class="text-zinc-100 underline underline-offset-4 decoration-white/30 hover:decoration-amber-400">Créala</a>{% endif %}
             {% else %}
-                ¿Ya tienes cuenta? <a href="/login" class="text-amber-400">Entra</a>
+                ¿Ya tienes cuenta? <a href="/login" class="text-zinc-100 underline underline-offset-4 decoration-white/30 hover:decoration-amber-400">Entra</a>
             {% endif %}
         </p>
     </div>
