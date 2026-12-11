@@ -147,6 +147,34 @@ def _name_keys(name: str) -> set[str]:
     return keys
 
 
+def commander_covers(db: Session, decks: list[Decklist]) -> dict[int, dict]:
+    """Portada de cada mazo: imagen y colores de su comandante (o de la primera carta si no tiene)."""
+    lead = {}
+    for d in decks:
+        cmd = [c for c in d.cards if c.board == "commander"] or list(d.cards[:1])
+        if cmd:
+            lead[d.id] = cmd
+    keys = sorted({k for cs in lead.values() for c in cs for k in _name_keys(c.card_name)})
+    if not keys:
+        return {}
+    front = func.lower(func.split_part(Card.name, " // ", 1))
+    found: dict[str, Card] = {}
+    for c in db.scalars(select(Card).where(or_(func.lower(Card.name).in_(keys), front.in_(keys)))):
+        for k in _name_keys(c.name):
+            best = found.get(k)
+            if best is None or (best.image_normal is None and c.image_normal):
+                found[k] = c
+    out = {}
+    for deck_id, cmds in lead.items():
+        cards = [found.get(c.card_name.strip().lower()) for c in cmds]
+        cards = [c for c in cards if c is not None]
+        colors = sorted({x for c in cards for x in (c.color_identity or [])}, key="WUBRG".find)
+        out[deck_id] = {"commander": " / ".join(c.card_name for c in cmds),
+                        "image": next((c.image_normal for c in cards if c.image_normal), None),
+                        "colors": colors}
+    return out
+
+
 def _copies_by_name(db: Session, user_id: int, names: list[str]):
     lowered = sorted({k for n in names for k in _name_keys(n)})
     if not lowered:

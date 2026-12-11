@@ -191,14 +191,22 @@
             <button class="btn-primary" @click="createLocation()"><svg class="icon"><use href="#i-plus"/></svg>Crear</button>
         </div>
         <div class="panel-card divide-y divide-white/5">
-            <template x-for="l in locationTree()" :key="l.id">
+            <template x-for="l in locationRows()" :key="l.id">
                 <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                    <button class="flex items-center gap-3 min-w-0 text-left" :style="`padding-left:${l.depth * 1.5}rem`" @click="f.location_id = String(l.id); go('collection')" title="Ver sus cartas">
-                        <span class="tag w-14 justify-center" x-text="kindLabel(l.kind)"></span>
-                        <span class="text-zinc-100 truncate hover:underline underline-offset-4 decoration-white/30" x-text="l.name"></span>
-                    </button>
+                    <div class="flex items-center gap-2 min-w-0" :style="`padding-left:${l.depth * 1.75}rem`">
+                        <button class="btn-icon btn-sm shrink-0" x-show="l.children" @click="locOpen[l.id] = !locOpen[l.id]"
+                                :aria-expanded="!!locOpen[l.id]" :title="locOpen[l.id] ? 'Plegar' : `Ver sus ${l.children} ubicaciones`">
+                            <svg class="icon transition-transform" :class="!locOpen[l.id] && '-rotate-90'"><use href="#i-chevron"/></svg>
+                        </button>
+                        <span class="w-7 shrink-0" x-show="!l.children"></span>
+                        <button class="flex items-center gap-3 min-w-0 text-left" @click="f.location_id = String(l.id); go('collection')" title="Ver sus cartas">
+                            <span class="tag w-14 justify-center" x-text="kindLabel(l.kind)"></span>
+                            <span class="text-zinc-100 truncate hover:underline underline-offset-4 decoration-white/30" x-text="l.name"></span>
+                            <span class="text-xs faint shrink-0" x-show="l.children" x-text="`${l.children} ${l.kind === 'other' && l.name === 'Mazos' ? 'mazos' : 'dentro'}`"></span>
+                        </button>
+                    </div>
                     <div class="flex items-center gap-1">
-                        <span class="text-[13px] faint num mr-2" x-text="`${l.cards} cartas · ${eur(l.value_eur)}`"></span>
+                        <span class="text-[13px] faint num mr-2" x-text="`${l.total_cards} cartas · ${eur(l.total_value)}`"></span>
                         <button class="btn-icon btn-sm" @click="renameLocation(l)" title="Renombrar" aria-label="Renombrar"><svg class="icon"><use href="#i-pencil"/></svg></button>
                         <button class="btn-icon btn-sm btn-danger" @click="deleteLocation(l)" title="Borrar" aria-label="Borrar"><svg class="icon"><use href="#i-trash"/></svg></button>
                     </div>
@@ -209,21 +217,21 @@
     </section>
 
     <!-- ===================== MAZOS ===================== -->
-    <section x-show="tab === 'decks'" class="grid lg:grid-cols-4 gap-6">
-        <div class="space-y-3">
-            <h1 class="h-page">Mazos</h1>
-            <div class="panel-card p-1">
-                <template x-for="d in decks" :key="d.id">
-                    <button class="w-full text-left px-3 py-2 rounded-lg flex items-center justify-between gap-2 hover:bg-white/[.03]" :class="deck && deck.deck_id === d.id && '!bg-white/[.06]'" @click="openDeck(d.id)">
-                        <span class="text-zinc-100 truncate" x-text="d.name"></span>
-                        <span class="text-xs faint num shrink-0" x-text="d.cards"></span>
-                    </button>
-                </template>
-                <p x-show="!decks.length" class="px-3 py-4 text-[13px] faint">Aún no hay mazos. Crea uno abajo o sube tus decklists.</p>
+    <section x-show="tab === 'decks'" class="space-y-6">
+        <div x-show="!deck" class="space-y-6">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h1 class="h-page">Mazos</h1>
+                    <p class="text-[13px] faint num" x-text="`${decks.length} mazos · ${decks.reduce((n, d) => n + d.cards, 0)} cartas · ${eur(decks.reduce((n, d) => n + deckValue(d), 0))}`"></p>
+                </div>
+                <div class="flex gap-2">
+                    <button class="btn-ghost" :class="deckForm === 'import' && 'chip-on'" @click="deckForm = deckForm === 'import' ? null : 'import'"><svg class="icon"><use href="#i-upload"/></svg>Importar</button>
+                    <button class="btn-primary" @click="deckForm = deckForm === 'new' ? null : 'new'"><svg class="icon"><use href="#i-plus"/></svg>Nuevo mazo</button>
+                </div>
             </div>
-
-            <details class="panel-card fold" :open="!decks.length">
-                <summary><span class="h-section">Nuevo mazo</span><svg class="icon chev"><use href="#i-chevron"/></svg></summary>
+            <div class="max-w-xl" x-show="deckForm" x-transition:enter="t-enter" x-transition:enter-start="t-from" x-transition:enter-end="t-to">
+                <details class="panel-card fold" open x-show="deckForm === 'new'">
+                <summary @click.prevent="deckForm = null"><span class="h-section">Nuevo mazo</span><svg class="icon chev"><use href="#i-chevron"/></svg></summary>
                 <div class="fold-body">
                     <input class="field" placeholder="Nombre del mazo" x-model="newDeck.name">
                     <textarea class="field h-36 font-mono !text-[13px]" placeholder="1 Sol Ring&#10;1 Counterspell (MH2) 267&#10;…" x-model="newDeck.decklist"></textarea>
@@ -239,10 +247,10 @@
                     <label class="flex items-start gap-2 text-[13px] muted"><input type="checkbox" class="mt-0.5 accent-amber-500" x-model="newDeck.add"> Añadir estas cartas a mi colección, porque ya las tengo en el mazo</label>
                     <button class="btn-primary w-full" @click="createDeck()">Crear mazo</button>
                 </div>
-            </details>
+                </details>
 
-            <details class="panel-card fold">
-                <summary><span class="h-section">Importar varios mazos</span><svg class="icon chev"><use href="#i-chevron"/></svg></summary>
+                <details class="panel-card fold" open x-show="deckForm === 'import'">
+                <summary @click.prevent="deckForm = null"><span class="h-section">Importar varios mazos</span><svg class="icon chev"><use href="#i-chevron"/></svg></summary>
                 <div class="fold-body">
                     <p class="text-[13px] faint">Elige todos los .txt a la vez. Cada archivo crea un mazo dentro de "Mazos".</p>
                     <label class="btn-ghost cursor-pointer w-full">
@@ -270,13 +278,34 @@
                         </template>
                     </div>
                 </div>
-            </details>
+                </details>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <template x-for="d in decks" :key="d.id">
+                    <button class="deck-cover text-left" @click="openDeck(d.id)">
+                        <div class="deck-cover-art">
+                            <img x-show="d.image" :src="artCrop(d.image)" loading="lazy" decoding="async" alt="">
+                            <span class="deck-cover-pips">
+                                <template x-for="c in (d.colors.length ? d.colors : ['C'])" :key="c"><i class="ms ms-cost ms-shadow" :class="'ms-' + c.toLowerCase()"></i></template>
+                            </span>
+                        </div>
+                        <div class="px-3 py-2.5">
+                            <div class="deck-cover-name truncate" x-text="d.name"></div>
+                            <div class="flex justify-between gap-2 text-xs faint num">
+                                <span class="truncate" x-text="d.commander || 'Sin comandante'"></span>
+                                <span class="shrink-0" x-text="`${d.cards} · ${eur(deckValue(d))}`"></span>
+                            </div>
+                        </div>
+                    </button>
+                </template>
+            </div>
+            <p x-show="!decks.length" class="text-center py-12 text-[13px] faint">Aún no hay mazos. Crea uno o importa tus decklists.</p>
         </div>
-        <div class="lg:col-span-3 hidden lg:flex items-center justify-center text-[13px] faint min-h-[40vh]" x-show="!deck">Elige un mazo para ver qué cartas tienes y dónde están.</div>
-        <div class="lg:col-span-3 space-y-4 min-w-0 lg:pt-10" x-show="deck">
+        <div class="space-y-4 min-w-0" x-show="deck">
+            <button class="btn-ghost btn-sm" @click="deck = null"><svg class="icon rotate-90"><use href="#i-chevron"/></svg>Todos los mazos</button>
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h2 class="text-lg font-semibold text-zinc-50" x-text="deck?.name"></h2>
+                    <h1 class="h-page" x-text="deck?.name"></h1>
                     <p class="text-[13px] faint num" x-text="deck ? `${deck.total_cards} cartas · ${eur(deck.value_eur)} · faltan ${deck.missing_total} · ubicación: ${locName(deck.location_id) || 'sin asignar'}` : ''"></p>
                 </div>
                 <div class="flex gap-2 flex-wrap">
@@ -443,15 +472,18 @@
                     </div>
                 </template>
             </div>
-            <div class="flex items-baseline gap-2">
-                <h4 class="h-section">¿Dónde está?</h4>
-                <span class="text-[13px] faint num" x-text="where.total ? `${where.total} copias en todas las ediciones` : ''"></span>
-            </div>
-            <div class="flex flex-wrap gap-1" x-show="whereSummary().length > 1">
-                <button class="chip" :class="!whereLoc && 'chip-on'" @click="whereLoc = null; whereAll = false">Todas</button>
-                <template x-for="g in whereSummary()" :key="g.id">
-                    <button class="chip" :class="whereLoc === g.id && 'chip-on'" @click="whereLoc = g.id; whereAll = true" x-text="`${g.name} · ${g.qty}`"></button>
-                </template>
+            <div class="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                    <h4 class="h-section">¿Dónde está?</h4>
+                    <p class="text-[13px] faint num" x-text="whereText()"></p>
+                </div>
+                <select class="field !w-56 !h-8 !text-[13px]" x-show="whereSummary().length > 1" aria-label="Filtrar por ubicación"
+                        @change="whereLoc = $event.target.value ? Number($event.target.value) : null; whereAll = !!whereLoc">
+                    <option value="" :selected="!whereLoc" x-text="`Todas las ubicaciones (${where.total})`"></option>
+                    <template x-for="g in whereSummary()" :key="g.id">
+                        <option :value="g.id" :selected="whereLoc === g.id" x-text="`${g.name} (${g.qty})`"></option>
+                    </template>
+                </select>
             </div>
             <div class="space-y-1">
                 <template x-for="c in whereRows()" :key="c.id">
@@ -484,45 +516,64 @@
 
 <!-- ===================== MODAL AÑADIR ===================== -->
 <div class="modal-backdrop" x-show="add.open" x-transition:enter="t-enter" x-transition:enter-start="t-fade-from" x-transition:leave="t-leave" x-transition:leave-end="t-fade-from" @click.self="add.open = false" @keydown.escape.window="add.open = false">
-    <div class="modal space-y-4" x-show="add.open" x-transition:enter="t-enter" x-transition:enter-start="t-from" x-transition:enter-end="t-to">
+    <div class="modal modal-card space-y-5" x-show="add.open" x-transition:enter="t-enter" x-transition:enter-start="t-from" x-transition:enter-end="t-to">
         <div class="flex items-center justify-between">
-            <h3 class="text-lg font-semibold text-zinc-50">Añadir carta</h3>
+            <h3 class="h-page !text-2xl">Añadir carta</h3>
             <button class="btn-icon" @click="add.open = false" aria-label="Cerrar"><svg class="icon icon-lg"><use href="#i-x"/></svg></button>
         </div>
-        <div class="relative">
-            <svg class="icon absolute left-3 top-2.5 faint"><use href="#i-search"/></svg>
-            <input class="field !pl-9" placeholder="Nombre de la carta" x-model="add.query" @input.debounce.300ms="suggest()">
-            <div class="menu-pop !left-0 !right-0 !top-[calc(100%+4px)] max-h-56 overflow-y-auto" x-show="add.names.length">
-                <template x-for="n in add.names" :key="n">
-                    <button class="menu-item" @click="loadPrints(n)" x-text="n"></button>
-                </template>
+        <div class="grid gap-6 md:grid-cols-[minmax(0,1fr)_300px] items-start">
+            <div class="space-y-4 min-w-0">
+                <div class="relative">
+                    <svg class="icon absolute left-3 top-3 faint"><use href="#i-search"/></svg>
+                    <input class="field !h-10 !pl-9 !text-base" placeholder="Nombre de la carta" x-model="add.query" @input.debounce.300ms="suggest()" x-ref="addQuery">
+                    <div class="menu-pop !left-0 !right-0 !top-[calc(100%+4px)] max-h-72 overflow-y-auto" x-show="add.names.length">
+                        <template x-for="n in add.names" :key="n">
+                            <button class="menu-item" @click="loadPrints(n)" x-text="n"></button>
+                        </template>
+                    </div>
+                </div>
+                <p class="text-[13px] faint" x-show="add.prints.length" x-text="`${add.prints.length} ediciones. Elige la tuya.`"></p>
+                <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-3 max-h-[58vh] overflow-y-auto pr-1" x-show="add.prints.length">
+                    <template x-for="p in add.prints" :key="p.id">
+                        <button class="text-left" @click="add.card_id = p.id">
+                            <img :src="p.image_normal || p.image_small" loading="lazy" class="card-img w-full transition-shadow" :class="add.card_id === p.id && 'ring-2 ring-offset-2 ring-amber-500'" :alt="p.set_code">
+                            <div class="text-xs faint pt-1.5 num" x-text="p.set_code.toUpperCase() + ' #' + p.collector_number"></div>
+                        </button>
+                    </template>
+                </div>
+                <p class="text-[13px] faint py-10 text-center" x-show="!add.prints.length">Busca una carta por su nombre en inglés.</p>
             </div>
-        </div>
-        <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 max-h-72 overflow-y-auto" x-show="add.prints.length">
-            <template x-for="p in add.prints" :key="p.id">
-                <button class="text-left" @click="add.card_id = p.id">
-                    <img :src="p.image_small" loading="lazy" class="card-img w-full transition-shadow" :class="add.card_id === p.id && 'ring-2 ring-amber-500'" :alt="p.set_code">
-                    <div class="text-[11px] faint pt-1 num" x-text="p.set_code.toUpperCase() + ' #' + p.collector_number"></div>
-                </button>
-            </template>
-        </div>
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
-            <select class="field" x-model="add.location_id" aria-label="Ubicación">
-                <option value="">Ubicación…</option>
-                <template x-for="l in locationTree()" :key="l.id"><option :value="l.id" x-text="l.label"></option></template>
-            </select>
-            <select class="field" x-model="add.finish">
-                <option value="nonfoil">Normal</option><option value="foil">Foil</option><option value="etched">Etched</option>
-            </select>
-            <select class="field" x-model="add.condition">
-                <template x-for="c in conditions" :key="c.id"><option :value="c.id" x-text="c.label"></option></template>
-            </select>
-            <input class="field" x-model="add.language" placeholder="Idioma: en, es…" aria-label="Idioma">
-            <input class="field num" type="number" min="1" x-model.number="add.quantity" aria-label="Cantidad">
-        </div>
-        <div class="flex justify-end gap-2">
-            <button class="btn-ghost" @click="add.open = false">Cancelar</button>
-            <button class="btn-primary" @click="saveAdd()" :disabled="!add.card_id || !add.location_id">Añadir</button>
+            <div class="space-y-3 md:sticky md:top-0">
+                <img x-show="addPrint()" :src="addPrint()?.image_normal || addPrint()?.image_small" class="card-img w-full max-w-[220px] md:max-w-none mx-auto shadow-xl" alt="">
+                <label class="block space-y-1"><span class="label">Ubicación</span>
+                    <select class="field" x-model="add.location_id">
+                        <option value="">Elige dónde la guardas</option>
+                        <template x-for="l in locationTree()" :key="l.id"><option :value="l.id" x-text="l.label"></option></template>
+                    </select>
+                </label>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="block space-y-1"><span class="label">Acabado</span>
+                        <select class="field" x-model="add.finish">
+                            <option value="nonfoil">Normal</option><option value="foil">Foil</option><option value="etched">Etched</option>
+                        </select>
+                    </label>
+                    <label class="block space-y-1"><span class="label">Estado</span>
+                        <select class="field" x-model="add.condition">
+                            <template x-for="c in conditions" :key="c.id"><option :value="c.id" x-text="c.label"></option></template>
+                        </select>
+                    </label>
+                    <label class="block space-y-1"><span class="label">Idioma</span>
+                        <input class="field" x-model="add.language" placeholder="en, es…">
+                    </label>
+                    <label class="block space-y-1"><span class="label">Cantidad</span>
+                        <input class="field num" type="number" min="1" x-model.number="add.quantity">
+                    </label>
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button class="btn-ghost flex-1" @click="add.open = false">Cancelar</button>
+                    <button class="btn-primary flex-1" @click="saveAdd()" :disabled="!add.card_id || !add.location_id">Añadir</button>
+                </div>
+            </div>
         </div>
     </div>
 </div>

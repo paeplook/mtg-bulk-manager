@@ -9,7 +9,7 @@
     --radius-lg: 3px; --radius-md: 3px; --radius-sm: 2px;
 }
 body { font-family: "Plex Sans", system-ui, sans-serif; background: var(--bg); color: var(--text); }
-.h-page, .h-section, h1, h2, h3, .card-tile .text-\[13px\], .serif { font-family: "Source Serif", Georgia, serif; }
+.h-page, .h-section, h1, h2, h3, .card-tile .text-\[13px\], .deck-cover-name, .serif { font-family: "Source Serif", Georgia, serif; }
 .h-page { font-size: 2rem; font-weight: 600; letter-spacing: -0.015em; }
 .h-section { font-size: 1.1rem; font-weight: 600; }
 .label { font-variant: small-caps; text-transform: lowercase !important; letter-spacing: .08em; font-size: .85rem; color: var(--text-2); }

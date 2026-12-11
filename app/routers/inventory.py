@@ -167,7 +167,9 @@ def where_is(card_id: Optional[str] = None, name: Optional[str] = None, db: Sess
             raise HTTPException(status_code=404, detail="Carta no encontrada.")
         cond = Card.oracle_id == card.oracle_id if card.oracle_id else Card.id == card.id
     elif name:
-        cond = func.lower(Card.name) == name.strip().lower()
+        # También por la cara frontal: las cartas de dos caras se guardan como "Cara A // Cara B".
+        n = name.strip().lower()
+        cond = or_(func.lower(Card.name) == n, func.lower(func.split_part(Card.name, " // ", 1)) == n.split(" // ")[0])
     else:
         raise HTTPException(status_code=400, detail="Indica card_id o name.")
     rows = db.execute(
