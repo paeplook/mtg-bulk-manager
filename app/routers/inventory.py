@@ -9,6 +9,7 @@ from sqlalchemy import String, cast
 from sqlalchemy.dialects.postgresql import ARRAY, array
 from sqlalchemy.orm import Session
 
+from .. import scryfall
 from ..db import get_db
 from ..models import Card, InventoryItem, Location, User
 from ..security import get_current_user
@@ -28,6 +29,7 @@ def card_out(card: Card) -> dict:
             "type_line": card.type_line, "mana_cost": card.mana_cost, "cmc": card.cmc, "lang": card.lang,
             "image_small": card.image_small, "image_normal": card.image_normal,
             "image_large": card.image_normal.replace("/normal/", "/large/") if card.image_normal else None,
+            "image_back_large": card.image_back.replace("/normal/", "/large/") if card.image_back else None,
             "price_eur": float(card.price_eur) if card.price_eur is not None else None,
             "price_eur_foil": float(card.price_eur_foil) if card.price_eur_foil is not None else None}
 
@@ -55,6 +57,35 @@ def _descendants(db: Session, user_id: int, location_id: int) -> list[int]:
 def _letters(values: list[str]):
     """Array de letras de color con el mismo tipo que la columna (varchar(1)[])."""
     return cast(array(values), ARRAY(String(1)))
+
+
+@router.get("/sets")
+def collection_sets(location_id: Optional[int] = None, db: Session = Depends(get_db),
+                    user: User = Depends(get_current_user)):
+    """Tu colección agrupada por edición: cartas distintas, copias, valor y progreso de cada set."""
+    conds = [InventoryItem.user_id == user.id]
+    if location_id:
+        inv.get_location(db, user.id, location_id)
+        conds.append(InventoryItem.location_id.in_(_descendants(db, user.id, location_id)))
+    rows = db.execute(
+        select(Card.set_code, func.max(Card.set_name), func.count(func.distinct(Card.collector_number)),
+               func.sum(InventoryItem.quantity), func.sum(InventoryItem.quantity * func.coalesce(_PRICE, 0)))
+        .join(Card, Card.id == InventoryItem.card_id)
+        .where(and_(*conds))
+        .group_by(Card.set_code)
+    ).all()
+    try:
+        meta = scryfall.sets()
+    except scryfall.ScryfallError:
+        meta = {}
+    out = []
+    for code, name, unique, qty, value in rows:
+        m = meta.get(code, {})
+        out.append({"set_code": code, "name": m.get("name") or name or code.upper(), "icon": m.get("icon"),
+                    "released": m.get("released"), "set_type": m.get("type"), "card_count": m.get("card_count"),
+                    "unique": int(unique or 0), "quantity": int(qty or 0), "value_eur": round(float(value or 0), 2)})
+    out.sort(key=lambda s: s["released"] or "", reverse=True)
+    return out
 
 
 @router.get("/inventory")

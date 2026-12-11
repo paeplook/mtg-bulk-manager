@@ -108,6 +108,22 @@ def collection(identifiers: list[dict]) -> list[dict]:
     return out
 
 
+_sets_cache: dict = {"at": 0.0, "data": {}}
+
+
+def sets() -> dict[str, dict]:
+    """Todas las ediciones de Scryfall (nombre, icono, número de cartas), guardadas un día en memoria."""
+    if _sets_cache["data"] and time.monotonic() - _sets_cache["at"] < 86400:
+        return _sets_cache["data"]
+    data = client.request("GET", "/sets") or {}
+    out = {s["code"]: {"name": s.get("name"), "icon": s.get("icon_svg_uri"), "released": s.get("released_at"),
+                       "card_count": s.get("printed_size") or s.get("card_count"), "type": s.get("set_type")}
+           for s in data.get("data", [])}
+    if out:
+        _sets_cache.update(at=time.monotonic(), data=out)
+    return out or _sets_cache["data"]
+
+
 def chunked(items: Iterable, size: int):
     batch = []
     for item in items:

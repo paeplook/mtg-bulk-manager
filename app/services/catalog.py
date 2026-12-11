@@ -22,6 +22,14 @@ def _price(value) -> Optional[float]:
         return None
 
 
+def _back_image(data: dict, size: str) -> Optional[str]:
+    """Imagen de la cara de atrás, solo en cartas de dos caras de verdad (cada cara con su imagen)."""
+    faces = data.get("card_faces") or []
+    if data.get("image_uris") or len(faces) < 2:
+        return None
+    return (faces[1].get("image_uris") or {}).get(size)
+
+
 def card_values(data: dict) -> dict:
     """Convierte un objeto carta de Scryfall en columnas de `cards`."""
     faces = data.get("card_faces") or []
@@ -51,6 +59,7 @@ def card_values(data: dict) -> dict:
         "cmc": data.get("cmc"),
         "image_small": images.get("small"),
         "image_normal": images.get("normal"),
+        "image_back": _back_image(data, "normal"),
         "price_eur": _price(prices.get("eur")),
         "price_eur_foil": _price(prices.get("eur_foil")),
         "price_usd": _price(prices.get("usd")),
@@ -191,6 +200,7 @@ def _translation_from(data: dict) -> dict:
         "text": pick("printed_text") or None,
         "image_normal": images.get("normal"),
         "image_large": images.get("large"),
+        "image_back_large": _back_image(data, "large"),
         "set_code": data.get("set"),
         "set_name": data.get("set_name"),
         "collector_number": data.get("collector_number"),
