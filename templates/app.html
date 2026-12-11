@@ -562,12 +562,6 @@
                 <button class="chip" x-show="hasBack()" @click="showBack = !showBack" :title="showBack ? 'Ver la cara de delante' : 'Ver la cara de atrás'">
                     <svg class="icon"><use href="#i-flip"/></svg><span x-text="showBack ? 'Ver delante' : 'Girar'"></span>
                 </button>
-                <template x-if="tr.data?.image_large">
-                    <div class="flex gap-1">
-                        <button class="chip" :class="!showEs && 'chip-on'" @click="showEs = false">Inglés</button>
-                        <button class="chip" :class="showEs && 'chip-on'" @click="showEs = true">Español</button>
-                    </div>
-                </template>
             </div>
         </div>
         <div class="space-y-5 min-w-0">
@@ -612,11 +606,13 @@
                         <div class="where-info">
                             <div class="text-zinc-100 truncate" :title="c.location" x-text="c.location"></div>
                             <div class="text-xs faint truncate"
-                                 x-text="[c.card.set_code.toUpperCase() + ' #' + c.card.collector_number, c.finish !== 'nonfoil' ? c.finish : '', condLabel(c.condition), c.language.toUpperCase()].filter(Boolean).join(' · ')"></div>
+                                 x-text="[c.card.set_code.toUpperCase() + ' #' + c.card.collector_number, c.proxy ? 'Proxy' : '', c.finish !== 'nonfoil' ? c.finish : '', condLabel(c.condition), c.language.toUpperCase()].filter(Boolean).join(' · ')"></div>
                         </div>
                         <div class="where-actions">
                             <button class="btn-icon btn-sm" @click="changeQty(c, -1)" aria-label="Quitar una" title="Quitar una"><svg class="icon"><use href="#i-minus"/></svg></button>
                             <button class="btn-icon btn-sm" @click="changeQty(c, 1)" aria-label="Añadir una" title="Añadir una"><svg class="icon"><use href="#i-plus"/></svg></button>
+                            <button class="chip !h-7 !text-xs" :class="c.proxy && 'chip-on'" @click="toggleProxy(c)"
+                                    :title="c.proxy ? 'Es una proxy: no suma al valor. Pulsa para marcarla como original.' : 'Marcar como proxy (no suma al valor de la colección)'">Proxy</button>
                             <select class="field !w-32 !h-7 !text-xs" aria-label="Mover a otra ubicación" @change="moveCopy(c, $event.target.value); $event.target.value = ''">
                                 <option value="">Mover a…</option>
                                 <template x-for="l in locationTree()" :key="l.id"><option :value="l.id" x-text="l.label"></option></template>
@@ -689,6 +685,9 @@
                         <input class="field num" type="number" min="1" x-model.number="add.quantity">
                     </label>
                 </div>
+                <label class="flex items-center gap-2 text-[13px] muted cursor-pointer">
+                    <input type="checkbox" x-model="add.proxy"> Es una proxy (no suma al valor de la colección)
+                </label>
                 <div class="flex gap-2 pt-1">
                     <button class="btn-ghost flex-1" @click="add.open = false">Cancelar</button>
                     <button class="btn-primary flex-1" @click="saveAdd()" :disabled="!add.card_id || !add.location_id">Añadir</button>

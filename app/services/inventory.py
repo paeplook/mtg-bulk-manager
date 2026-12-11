@@ -33,7 +33,7 @@ def get_location(db: Session, user_id: int, location_id: int) -> Location:
 
 
 def _slot(db: Session, user_id: int, card_id: str, finish: str, condition: str, language: str,
-          location_id: int) -> Optional[InventoryItem]:
+          location_id: int, proxy: bool = False) -> Optional[InventoryItem]:
     return db.scalar(
         select(InventoryItem)
         .where(
@@ -42,6 +42,7 @@ def _slot(db: Session, user_id: int, card_id: str, finish: str, condition: str, 
             InventoryItem.finish == finish,
             InventoryItem.condition == condition,
             InventoryItem.language == language,
+            InventoryItem.proxy.is_(bool(proxy)),
             InventoryItem.location_id == location_id,
         )
         .with_for_update()
@@ -49,16 +50,16 @@ def _slot(db: Session, user_id: int, card_id: str, finish: str, condition: str, 
 
 
 def add(db: Session, user_id: int, card_id: str, location_id: int, quantity: int, *, finish="nonfoil",
-        condition="near_mint", language="en", purchase_price=None, purchase_currency=None,
+        condition="near_mint", language="en", purchase_price=None, purchase_currency=None, proxy=False,
         source="web", client_event_id: Optional[str] = None, record=True) -> InventoryItem:
     if quantity <= 0:
         raise HTTPException(status_code=400, detail="La cantidad debe ser mayor que 0.")
     if finish not in FINISHES:
         raise HTTPException(status_code=400, detail="Acabado no válido.")
-    item = _slot(db, user_id, card_id, finish, condition, language, location_id)
+    item = _slot(db, user_id, card_id, finish, condition, language, location_id, proxy)
     if item is None:
         item = InventoryItem(user_id=user_id, card_id=card_id, location_id=location_id, finish=finish,
-                             condition=condition, language=language, quantity=quantity,
+                             condition=condition, language=language, quantity=quantity, proxy=bool(proxy),
                              purchase_price=purchase_price, purchase_currency=purchase_currency)
         db.add(item)
     else:
@@ -94,14 +95,14 @@ def move(db: Session, user_id: int, item: InventoryItem, quantity: int, to_locat
         return
     get_location(db, user_id, to_location_id)
     card_id, finish, condition, language = item.card_id, item.finish, item.condition, item.language
-    price, currency, from_id = item.purchase_price, item.purchase_currency, item.location_id
+    price, currency, from_id, proxy = item.purchase_price, item.purchase_currency, item.location_id, item.proxy
     if quantity == item.quantity:
         db.delete(item)
     else:
         item.quantity -= quantity
     db.flush()
     add(db, user_id, card_id, to_location_id, quantity, finish=finish, condition=condition, language=language,
-        purchase_price=price, purchase_currency=currency, record=False)
+        purchase_price=price, purchase_currency=currency, proxy=proxy, record=False)
     db.add(InventoryEvent(user_id=user_id, card_id=card_id, finish=finish, condition=condition, language=language,
                           from_location_id=from_id, to_location_id=to_location_id, quantity=quantity,
                           action="move", source=source))

@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, func, null, or_, select
 from sqlalchemy import String, cast
 from sqlalchemy.dialects.postgresql import ARRAY, array
 from sqlalchemy.orm import Session
@@ -18,7 +18,9 @@ from ..services import inventory as inv
 
 router = APIRouter(prefix="/api/v1", tags=["inventory"])
 
-_PRICE = case((InventoryItem.finish != "nonfoil", func.coalesce(Card.price_eur_foil, Card.price_eur)),
+# Precio de una copia; las proxies no suman valor.
+_PRICE = case((InventoryItem.proxy.is_(True), null()),
+              (InventoryItem.finish != "nonfoil", func.coalesce(Card.price_eur_foil, Card.price_eur)),
               else_=Card.price_eur)
 
 
@@ -36,7 +38,7 @@ def card_out(card: Card) -> dict:
 
 def item_out(item: InventoryItem, loc: Location) -> dict:
     return {"id": item.id, "quantity": item.quantity, "finish": item.finish, "condition": item.condition,
-            "language": item.language, "location_id": loc.id, "location": loc.name, "location_kind": loc.kind,
+            "language": item.language, "proxy": bool(item.proxy), "location_id": loc.id, "location": loc.name, "location_kind": loc.kind,
             "purchase_price": float(item.purchase_price) if item.purchase_price is not None else None}
 
 
@@ -221,6 +223,7 @@ class AddIn(BaseModel):
     finish: str = "nonfoil"
     condition: str = "near_mint"
     language: str = "en"
+    proxy: bool = False
     purchase_price: Optional[float] = None
 
 
@@ -231,7 +234,7 @@ def add_card(data: AddIn, db: Session = Depends(get_db), user: User = Depends(ge
     if card is None:
         raise HTTPException(status_code=404, detail="Carta no encontrada en Scryfall.")
     item = inv.add(db, user.id, card.id, data.location_id, data.quantity, finish=data.finish,
-                   condition=inv.normalize_condition(data.condition), language=data.language[:5],
+                   condition=inv.normalize_condition(data.condition), language=data.language[:5], proxy=data.proxy,
                    purchase_price=data.purchase_price, purchase_currency="EUR" if data.purchase_price else None)
     inv.safe_commit(db)
     return {"id": item.id, "quantity": item.quantity}
@@ -244,6 +247,7 @@ class ItemPatch(BaseModel):
     condition: Optional[str] = None
     finish: Optional[str] = None
     language: Optional[str] = None
+    proxy: Optional[bool] = None
 
 
 @router.patch("/inventory/{item_id}")
@@ -259,12 +263,13 @@ def update_item(item_id: int, data: ItemPatch, db: Session = Depends(get_db),
             inv.remove(db, user.id, item, item.quantity - data.quantity)
         elif data.quantity > item.quantity:
             inv.add(db, user.id, item.card_id, item.location_id, data.quantity - item.quantity,
-                    finish=item.finish, condition=item.condition, language=item.language)
-    elif data.condition or data.finish or data.language:
+                    finish=item.finish, condition=item.condition, language=item.language, proxy=item.proxy)
+    elif data.condition or data.finish or data.language or data.proxy is not None:
         # Cambiar atributos = sacar del hueco actual y meter en el nuevo
         qty, loc = item.quantity, item.location_id
         new = dict(finish=data.finish or item.finish, condition=inv.normalize_condition(data.condition or item.condition),
-                   language=(data.language or item.language)[:5])
+                   language=(data.language or item.language)[:5],
+                   proxy=item.proxy if data.proxy is None else data.proxy)
         card_id, price, cur = item.card_id, item.purchase_price, item.purchase_currency
         inv.remove(db, user.id, item, qty)
         inv.add(db, user.id, card_id, loc, qty, purchase_price=price, purchase_currency=cur, **new)

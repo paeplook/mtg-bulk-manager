@@ -2,7 +2,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, null, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -27,7 +27,8 @@ class LocationPatch(BaseModel):
 
 
 def list_locations(db: Session, user_id: int) -> list[dict]:
-    price = case((InventoryItem.finish != "nonfoil", func.coalesce(Card.price_eur_foil, Card.price_eur)),
+    price = case((InventoryItem.proxy.is_(True), null()),
+                 (InventoryItem.finish != "nonfoil", func.coalesce(Card.price_eur_foil, Card.price_eur)),
                  else_=Card.price_eur)
     stats = {
         row[0]: (row[1], row[2])

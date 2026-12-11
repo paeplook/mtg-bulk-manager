@@ -26,6 +26,7 @@ _ALIASES = {
     "condition": ["condition"],
     "language": ["language", "lang"],
     "currency": ["purchase price currency", "currency"],
+    "proxy": ["proxy", "is proxy"],
 }
 
 
@@ -102,6 +103,7 @@ def import_csv(db: Session, user_id: int, content: bytes, location: Location) ->
         inv.add(db, user_id, card_id, location.id, qty, finish=inv.normalize_finish(r["foil"]),
                 condition=inv.normalize_condition(r["condition"]), language=lang,
                 purchase_price=price, purchase_currency=(r["currency"] or None) and r["currency"][:3].upper(),
+                proxy=r["proxy"].strip().lower() in ("true", "1", "yes", "si", "sí", "proxy"),
                 source="import")
         added += qty
         cards += 1
@@ -110,7 +112,7 @@ def import_csv(db: Session, user_id: int, content: bytes, location: Location) ->
 
 
 EXPORT_HEADER = ["Name", "Set code", "Set name", "Collector number", "Foil", "Rarity", "Quantity",
-                 "Scryfall ID", "Purchase price", "Condition", "Language", "Purchase price currency", "Location"]
+                 "Scryfall ID", "Purchase price", "Condition", "Language", "Purchase price currency", "Location", "Proxy"]
 
 
 def export_csv(db: Session, user_id: int, location_id: Optional[int] = None) -> str:
@@ -128,5 +130,5 @@ def export_csv(db: Session, user_id: int, location_id: Optional[int] = None) -> 
         w.writerow([card.name, card.set_code.upper(), card.set_name or "", card.collector_number,
                     "normal" if item.finish == "nonfoil" else item.finish, card.rarity or "", item.quantity,
                     card.id, item.purchase_price if item.purchase_price is not None else "", item.condition,
-                    item.language, item.purchase_currency or "", loc.name])
+                    item.language, item.purchase_currency or "", loc.name, "true" if item.proxy else "false"])
     return out.getvalue()
