@@ -52,7 +52,7 @@ function mtgApp() {
         showBack: false,
         add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1, proxy: false },
         newLoc: { name: '', kind: 'box', parent_id: '' },
-        decks: [], deck: null, bulkDecks: { files: [], source: 'add', running: false, done: 0, results: [] }, deckView: 'list', deckHover: null, newDeck: { name: '', decklist: '', location_id: '', add: true }, pullFrom: '',
+        decks: [], deck: null, bulkDecks: { files: [], source: 'add', running: false, done: 0, results: [] }, deckView: 'list', deckHover: null, pullAsk: false, dissolve: { open: false, loc: null, plan: null, move_to: '', delete_decklist: false, busy: false }, newDeck: { name: '', decklist: '', location_id: '', add: true }, pullFrom: '',
         importLoc: '', importMsg: '',
         events: [], lastEventId: 0, toasts: [],
 
@@ -283,6 +283,15 @@ function mtgApp() {
             this.loadLocations();
         },
         async deleteLocation(l) {
+            // Un mazo con cartas se deshace: cada carta vuelve a la ubicación de la que vino.
+            if (l.kind === 'deck' && l.cards) {
+                await this.safe(async () => {
+                    const plan = await api(`/locations/${l.id}/return-plan`);
+                    const fallback = this.locations.find(x => x.kind === 'bulk' && x.id !== l.id) || this.locations.find(x => x.id !== l.id);
+                    Object.assign(this.dissolve, { open: true, loc: l, plan, move_to: fallback ? String(fallback.id) : '', delete_decklist: false, busy: false });
+                });
+                return;
+            }
             let q = '';
             if (l.cards) {
                 const opts = this.locationTree().filter(x => x.id !== l.id).map(x => `${x.id}: ${x.label}`).join('\n');
@@ -428,7 +437,27 @@ function mtgApp() {
             await this.safe(() => api(`/decks/${this.deck.deck_id}`, { method: 'DELETE' }));
             this.deck = null; this.loadDecks();
         },
+        pullPreview() {
+            const cards = this.deck?.cards || [];
+            const move = cards.reduce((t, c) => t + Math.min(Math.max(0, c.needed - c.in_deck), c.free), 0);
+            return { move, missing: this.deck?.missing_total || 0, where: this.locName(this.deck?.location_id) || 'el mazo',
+                     from: this.pullFrom ? this.locName(Number(this.pullFrom)) : '' };
+        },
+        async confirmDissolve() {
+            const d = this.dissolve;
+            const q = new URLSearchParams({ return_origin: 'true', delete_decklist: d.delete_decklist ? 'true' : 'false' });
+            if (d.move_to) q.set('move_to', d.move_to);
+            d.busy = true;
+            await this.safe(async () => {
+                await api(`/locations/${d.loc.id}?${q}`, { method: 'DELETE' });
+                this.toast(`Mazo "${d.loc.name}" deshecho: las cartas han vuelto a su sitio`);
+                d.open = false;
+                this.refresh(); this.loadDecks();
+            });
+            d.busy = false;
+        },
         async pullDeck() {
+            this.pullAsk = false;
             await this.safe(async () => {
                 const r = await api(`/decks/${this.deck.deck_id}/pull`, { method: 'POST', json: { source_location_ids: this.pullFrom ? [Number(this.pullFrom)] : null } });
                 this.toast(`Movidas ${r.moved.reduce((s, m) => s + m.quantity, 0)} cartas. Faltan ${r.missing.reduce((s, m) => s + m.quantity, 0)}.`);

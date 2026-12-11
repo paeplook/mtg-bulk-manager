@@ -365,7 +365,7 @@
                         <option value="">De cualquier ubicación libre</option>
                         <template x-for="l in locationTree()" :key="l.id"><option :value="l.id" x-text="'Coger solo de ' + l.label"></option></template>
                     </select>
-                    <button class="btn-primary" @click="pullDeck()" :disabled="!deck?.location_id">Mover cartas al mazo</button>
+                    <button class="btn-primary" @click="pullAsk = true" :disabled="!deck?.location_id">Mover cartas al mazo</button>
                     <button class="btn-icon" @click="editDeck()" title="Editar lista" aria-label="Editar lista"><svg class="icon"><use href="#i-pencil"/></svg></button>
                     <button class="btn-icon btn-danger" @click="deleteDeck()" title="Borrar lista" aria-label="Borrar lista"><svg class="icon"><use href="#i-trash"/></svg></button>
                 </div>
@@ -693,6 +693,55 @@
                     <button class="btn-primary flex-1" @click="saveAdd()" :disabled="!add.card_id || !add.location_id">Añadir</button>
                 </div>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===================== AVISO: MOVER CARTAS AL MAZO ===================== -->
+<div class="modal-backdrop" x-show="pullAsk" x-transition:enter="t-enter" x-transition:enter-start="t-fade-from" x-transition:leave="t-leave" x-transition:leave-end="t-fade-from" @click.self="pullAsk = false" @keydown.escape.window="pullAsk = false">
+    <div class="modal modal-sm space-y-4" x-show="pullAsk" role="dialog" aria-modal="true" aria-labelledby="pull-title">
+        <h2 id="pull-title" class="h-section">Mover cartas al mazo</h2>
+        <template x-if="pullAsk && deck">
+            <div class="space-y-3 text-[14px] muted">
+                <p x-show="!pullPreview().from">Se moverán <b class="num text-zinc-100" x-text="pullPreview().move"></b> cartas que tienes libres (en Bulk, Álbum, Tierras…) a la ubicación <b class="text-zinc-100" x-text="pullPreview().where"></b>.</p>
+                <p x-show="pullPreview().from">Se moverán a <b class="text-zinc-100" x-text="pullPreview().where"></b> las cartas del mazo que tengas en <b class="text-zinc-100" x-text="pullPreview().from"></b>.</p>
+                <p x-show="pullPreview().missing">El mazo no quedará completo: faltan <b class="num text-zinc-100" x-text="pullPreview().missing"></b> cartas que no tienes. Esas no se añaden a ninguna ubicación y seguirán marcadas como «No la tienes».</p>
+                <p class="faint text-[13px]">Las cartas de otros mazos no se tocan. Si luego borras este mazo en Ubicaciones, cada carta vuelve a su sitio de origen.</p>
+            </div>
+        </template>
+        <div class="flex gap-2 pt-1">
+            <button class="btn-ghost flex-1" @click="pullAsk = false">Cancelar</button>
+            <button class="btn-primary flex-1" @click="pullDeck()">Mover cartas</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===================== DESHACER MAZO ===================== -->
+<div class="modal-backdrop" x-show="dissolve.open" x-transition:enter="t-enter" x-transition:enter-start="t-fade-from" x-transition:leave="t-leave" x-transition:leave-end="t-fade-from" @click.self="dissolve.open = false" @keydown.escape.window="dissolve.open = false">
+    <div class="modal modal-sm space-y-4" x-show="dissolve.open" role="dialog" aria-modal="true" aria-labelledby="dissolve-title">
+        <h2 id="dissolve-title" class="h-section" x-text="'Borrar el mazo ' + (dissolve.loc?.name || '')"></h2>
+        <template x-if="dissolve.open && dissolve.plan">
+            <div class="space-y-3 text-[14px] muted">
+                <p>Sus <b class="num text-zinc-100" x-text="dissolve.loc.cards"></b> cartas vuelven a donde estaban antes de entrar en el mazo:</p>
+                <ul class="space-y-1">
+                    <template x-for="b in dissolve.plan.back" :key="b.location_id">
+                        <li class="flex justify-between border-b border-white/5 py-1"><span class="text-zinc-100" x-text="b.location"></span><span class="num" x-text="b.quantity + (b.quantity === 1 ? ' carta' : ' cartas')"></span></li>
+                    </template>
+                </ul>
+                <div x-show="dissolve.plan.unknown" class="space-y-1">
+                    <p><b class="num text-zinc-100" x-text="dissolve.plan.unknown"></b> cartas entraron directamente en el mazo (por ejemplo, al subir la decklist) y no tienen otro sitio. Muévelas a:</p>
+                    <select class="field" x-model="dissolve.move_to" aria-label="Dónde dejar las cartas sin origen">
+                        <template x-for="l in locationTree().filter(x => x.id !== dissolve.loc.id)" :key="l.id"><option :value="l.id" :selected="String(l.id) === dissolve.move_to" x-text="l.label"></option></template>
+                    </select>
+                </div>
+                <label x-show="dissolve.plan.decklists" class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" x-model="dissolve.delete_decklist"> Borrar también la lista en Mazos (si no, se queda sin ubicación)
+                </label>
+            </div>
+        </template>
+        <div class="flex gap-2 pt-1">
+            <button class="btn-ghost flex-1" @click="dissolve.open = false">Cancelar</button>
+            <button class="btn-primary flex-1" @click="confirmDissolve()" :disabled="dissolve.busy || (dissolve.plan?.unknown && !dissolve.move_to)">Borrar mazo y devolver cartas</button>
         </div>
     </div>
 </div>

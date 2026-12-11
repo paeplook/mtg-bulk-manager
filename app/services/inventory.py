@@ -129,3 +129,50 @@ def safe_commit(db: Session) -> None:
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail="Conflicto al guardar, vuelve a intentarlo.") from exc
+
+
+def return_plan(db: Session, user_id: int, location_id: int) -> list[tuple[InventoryItem, Optional[int], int]]:
+    """De dónde vino cada copia que hay ahora en una ubicación, según el historial de movimientos.
+
+    Recorre los eventos de entrada y salida en orden como una pila por carta (lo último en entrar
+    es lo primero en salir). Devuelve (copia, ubicación de origen o None si no se sabe, cantidad).
+    """
+    events = db.scalars(
+        select(InventoryEvent)
+        .where(InventoryEvent.user_id == user_id,
+               (InventoryEvent.to_location_id == location_id) | (InventoryEvent.from_location_id == location_id))
+        .order_by(InventoryEvent.id)
+    ).all()
+    stacks: dict[tuple, list[list]] = {}
+    for e in events:
+        key = (e.card_id, e.finish, e.condition, e.language)
+        stack = stacks.setdefault(key, [])
+        if e.to_location_id == location_id and e.from_location_id != location_id:
+            stack.append([e.from_location_id if e.action == "move" else None, e.quantity])
+        elif e.from_location_id == location_id:
+            left = e.quantity
+            while left > 0 and stack:
+                take = min(left, stack[-1][1])
+                stack[-1][1] -= take
+                left -= take
+                if stack[-1][1] == 0:
+                    stack.pop()
+    valid = set(db.scalars(select(Location.id).where(Location.user_id == user_id, Location.id != location_id)))
+    items = db.scalars(select(InventoryItem).where(InventoryItem.user_id == user_id,
+                                                   InventoryItem.location_id == location_id)
+                       .order_by(InventoryItem.id)).all()
+    plan = []
+    for item in items:
+        stack = stacks.get((item.card_id, item.finish, item.condition, item.language), [])
+        need = item.quantity
+        while need > 0 and stack:
+            origin, qty = stack[-1]
+            take = min(need, qty)
+            plan.append((item, origin if origin in valid else None, take))
+            stack[-1][1] -= take
+            need -= take
+            if stack[-1][1] == 0:
+                stack.pop()
+        if need > 0:
+            plan.append((item, None, need))
+    return plan
