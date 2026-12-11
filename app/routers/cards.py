@@ -83,7 +83,9 @@ def card_legalities(card_id: str, db: Session = Depends(get_db), user: User = De
             raise HTTPException(status_code=404, detail="Carta no encontrada.")
         catalog.upsert_cards(db, [data])
         db.commit()
-        card = db.get(Card, card_id)
+        # La sesión no caduca los objetos al hacer commit: devolver lo que llegó de Scryfall,
+        # no la copia en memoria de la carta (que seguiría sin legalidades).
+        return data.get("legalities") or {}
     return card.legalities or {}
 
 
