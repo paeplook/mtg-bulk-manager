@@ -70,6 +70,22 @@ def named(name: str, db: Session = Depends(get_db), user: User = Depends(get_cur
     return card_out(db.get(Card, data["id"]))
 
 
+@router.get("/{card_id}/translation")
+def card_translation(card_id: str, lang: str = Query("es", pattern="^[a-z]{2,3}$"),
+                     db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Nombre, tipo y texto de la carta en otro idioma (por defecto, español)."""
+    card = catalog.get_or_fetch(db, card_id)
+    if card is None:
+        raise HTTPException(status_code=404, detail="Carta no encontrada.")
+    try:
+        data = catalog.translation(card, lang)
+    except scryfall.ScryfallError as exc:
+        _unavailable(exc)
+    if data is None:
+        raise HTTPException(status_code=404, detail="Esta carta no está impresa en ese idioma.")
+    return data
+
+
 @router.get("/{card_id}")
 def get_card(card_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     card = catalog.get_or_fetch(db, card_id)

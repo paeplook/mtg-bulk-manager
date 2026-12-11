@@ -95,8 +95,8 @@
             <template x-for="r in inv.results" :key="r.card.id">
                 <button class="text-left group" @click="openCard(r.card)">
                     <div class="relative rounded-lg overflow-hidden bg-zinc-900 aspect-[488/680]">
-                        <img :src="r.card.image_small" loading="lazy" class="w-full h-full object-cover" x-show="r.card.image_small">
-                        <div x-show="!r.card.image_small" class="p-2 text-xs text-zinc-300" x-text="r.card.name"></div>
+                        <img :src="r.card.image_normal || r.card.image_small" loading="lazy" decoding="async" class="w-full h-full object-cover" x-show="r.card.image_normal || r.card.image_small">
+                        <div x-show="!r.card.image_normal && !r.card.image_small" class="p-2 text-xs text-zinc-300" x-text="r.card.name"></div>
                         <span class="absolute top-1 right-1 bg-black/80 text-amber-400 text-xs font-bold rounded px-1.5" x-text="'x' + r.quantity"></span>
                     </div>
                     <div class="mt-1 text-[11px] text-zinc-300 truncate" x-text="r.card.name"></div>
@@ -275,13 +275,35 @@
 
 <!-- ===================== MODAL CARTA ===================== -->
 <div class="modal-backdrop" x-show="card" @click.self="card = null" @keydown.escape.window="card = null">
-    <div class="modal grid gap-4" :class="(card?.image_normal || card?.image_small) && 'md:grid-cols-[220px_1fr]'" x-show="card">
-        <img :src="card?.image_normal || card?.image_small" class="rounded-xl w-full" x-show="card?.image_normal || card?.image_small">
-        <div class="space-y-3 min-w-0">
-            <div>
-                <h3 class="text-lg font-bold text-white" x-text="card?.name"></h3>
-                <p class="text-xs text-zinc-400" x-text="card ? [card.type_line, `${card.set_name || card.set_code.toUpperCase()} #${card.collector_number}`].filter(Boolean).join(' · ') : ''"></p>
-                <p class="text-xs text-zinc-400" x-text="card ? `Precio: ${eur(card.price_eur)} · foil ${eur(card.price_eur_foil)}` : ''"></p>
+    <div class="modal modal-card grid gap-6 items-start" :class="cardImage() && 'md:grid-cols-[minmax(0,400px)_1fr]'" x-show="card">
+        <div class="flex flex-col items-center gap-2" x-show="cardImage()">
+            <img :src="cardImage()" class="rounded-2xl w-full max-w-[400px] shadow-2xl" :alt="card?.name">
+            <div class="flex gap-1" x-show="tr.data?.image_large">
+                <button class="chip" :class="!showEs && 'chip-on'" @click="showEs = false">Inglés</button>
+                <button class="chip" :class="showEs && 'chip-on'" @click="showEs = true">Español</button>
+            </div>
+        </div>
+        <div class="space-y-4 min-w-0">
+            <div class="flex items-start gap-2">
+                <div class="min-w-0">
+                    <h3 class="text-2xl font-bold text-white" x-text="card?.name"></h3>
+                    <p class="text-sm text-zinc-400" x-text="card ? [card.type_line, `${card.set_name || card.set_code.toUpperCase()} #${card.collector_number}`].filter(Boolean).join(' · ') : ''"></p>
+                    <p class="text-sm text-zinc-400" x-text="card ? `Precio: ${eur(card.price_eur)} · foil ${eur(card.price_eur_foil)}` : ''"></p>
+                </div>
+                <button class="btn-ghost ml-auto" @click="card = null" aria-label="Cerrar">✕</button>
+            </div>
+            <div class="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 space-y-1">
+                <h4 class="text-xs font-bold text-amber-400 uppercase">En español</h4>
+                <p x-show="tr.loading" class="text-xs text-zinc-500">Buscando traducción...</p>
+                <p x-show="tr.error" class="text-xs text-zinc-500" x-text="tr.error"></p>
+                <template x-if="tr.data">
+                    <div class="space-y-1">
+                        <p class="text-base font-semibold text-white" x-text="tr.data.name"></p>
+                        <p class="text-xs text-zinc-400" x-text="tr.data.type_line"></p>
+                        <p class="text-sm text-zinc-200 whitespace-pre-line leading-relaxed" x-html="rulesHtml(tr.data.text)"></p>
+                        <p class="text-[10px] text-zinc-500" x-show="tr.data.set_code && tr.data.set_code !== card?.set_code" x-text="'Texto de la impresión en español de ' + (tr.data.set_name || tr.data.set_code)"></p>
+                    </div>
+                </template>
             </div>
             <h4 class="text-xs font-bold text-amber-400 uppercase">¿Dónde está? (todas las ediciones)</h4>
             <div class="space-y-2">

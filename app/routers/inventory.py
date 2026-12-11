@@ -27,6 +27,7 @@ def card_out(card: Card) -> dict:
             "rarity": card.rarity, "colors": card.colors or [], "color_identity": card.color_identity or [],
             "type_line": card.type_line, "mana_cost": card.mana_cost, "cmc": card.cmc, "lang": card.lang,
             "image_small": card.image_small, "image_normal": card.image_normal,
+            "image_large": card.image_normal.replace("/normal/", "/large/") if card.image_normal else None,
             "price_eur": float(card.price_eur) if card.price_eur is not None else None,
             "price_eur_foil": float(card.price_eur_foil) if card.price_eur_foil is not None else None}
 

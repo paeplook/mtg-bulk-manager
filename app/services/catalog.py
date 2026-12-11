@@ -1,6 +1,7 @@
 """Catálogo local de cartas (tabla `cards`) alimentado desde Scryfall."""
 import logging
 import threading
+from collections import OrderedDict
 from datetime import date, datetime, timezone
 from typing import Optional
 
@@ -169,6 +170,54 @@ def lookup_set_number(db: Session, set_code: str, number: str, lang: Optional[st
         db.commit()
         return db.get(Card, data["id"])
     return None
+
+
+_translations: "OrderedDict[tuple[str, str], Optional[dict]]" = OrderedDict()
+_TRANSLATIONS_MAX = 5000
+
+
+def _translation_from(data: dict) -> dict:
+    faces = data.get("card_faces") or []
+    def pick(key):
+        if data.get(key):
+            return data[key]
+        vals = [f.get(key) or "" for f in faces]
+        return " // ".join(v for v in vals if v) if key != "printed_text" else "\n\n".join(v for v in vals if v)
+    images = data.get("image_uris") or (faces[0].get("image_uris") if faces and faces[0].get("image_uris") else {}) or {}
+    return {
+        "lang": data.get("lang"),
+        "name": pick("printed_name") or data.get("name"),
+        "type_line": pick("printed_type_line") or data.get("type_line"),
+        "text": pick("printed_text") or None,
+        "image_normal": images.get("normal"),
+        "image_large": images.get("large"),
+        "set_code": data.get("set"),
+        "set_name": data.get("set_name"),
+        "collector_number": data.get("collector_number"),
+    }
+
+
+def translation(card: Card, lang: str = "es") -> Optional[dict]:
+    """Texto impreso de la carta en otro idioma (nombre, tipo, texto e imagen), si Scryfall lo tiene.
+    Primero la misma edición; si no se imprimió en ese idioma, la impresión más reciente que sí."""
+    key = (card.oracle_id or card.id, lang)
+    if key in _translations:
+        _translations.move_to_end(key)
+        return _translations[key]
+    data = None
+    if card.set_code and card.collector_number:
+        data = scryfall.card_by_set_number(card.set_code, card.collector_number, lang)
+        if data and data.get("lang") != lang:
+            data = None
+    if data is None and card.oracle_id:
+        res = scryfall.search(f"oracleid:{card.oracle_id} lang:{lang}", unique="prints", order="released")
+        found = [c for c in res.get("data", []) if c.get("lang") == lang]
+        data = found[0] if found else None
+    result = _translation_from(data) if data else None
+    _translations[key] = result
+    if len(_translations) > _TRANSLATIONS_MAX:
+        _translations.popitem(last=False)
+    return result
 
 
 def refresh_prices(db: Session) -> int:
