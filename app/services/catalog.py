@@ -60,6 +60,7 @@ def card_values(data: dict) -> dict:
         "image_small": images.get("small"),
         "image_normal": images.get("normal"),
         "image_back": _back_image(data, "normal"),
+        "legalities": data.get("legalities") or None,
         "price_eur": _price(prices.get("eur")),
         "price_eur_foil": _price(prices.get("eur_foil")),
         "price_usd": _price(prices.get("usd")),

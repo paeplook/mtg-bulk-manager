@@ -259,3 +259,28 @@ button:disabled, .btn-primary:disabled, .btn-ghost:disabled { opacity: .4; curso
 .hbar-track { height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
 .hbar-track i { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
 .hbar-n { text-align: right; color: var(--text); }
+
+/* Edición y número debajo del nombre en la cuadrícula de Colección */
+.tile-set { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; color: var(--text-2); min-width: 0; }
+/* Símbolo de edición coloreado por rareza: el SVG hace de máscara y el color va de fondo. */
+.set-sym { display: inline-block; width: 15px; height: 15px; flex: none; background: var(--text);
+    -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.set-sym.r-uncommon { background: linear-gradient(135deg, #5f6870 0%, #c9d2dc 50%, #5f6870 100%); }
+.set-sym.r-rare { background: linear-gradient(135deg, #8a6a1c 0%, #f0d27c 50%, #8a6a1c 100%); }
+.set-sym.r-mythic { background: linear-gradient(135deg, #b2321a 0%, #f6a12d 50%, #b2321a 100%); }
+.set-sym.r-special, .set-sym.r-bonus { background: linear-gradient(135deg, #5b2a7a 0%, #c48be0 50%, #5b2a7a 100%); }
+.tile-set span { white-space: nowrap; }
+
+/* Legalidad por formato en la ficha de carta */
+.legal-box { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6px 0; }
+.legal-box > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; }
+.legal-box > summary::-webkit-details-marker { display: none; }
+.legal-box > summary::after { content: "▾"; margin-left: auto; color: var(--text-3); transition: transform .2s var(--ease); }
+.legal-box[open] > summary::after { transform: rotate(180deg); }
+.legal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 4px 18px; padding: 10px 0 4px; }
+.legal-row { display: flex; align-items: center; gap: 7px; font-size: 13px; white-space: nowrap; }
+.legal-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--text-3); }
+.legal-legal .legal-dot { background: var(--ok); }
+.legal-not_legal .legal-dot, .legal-banned .legal-dot { background: var(--danger); }
+.legal-restricted .legal-dot { background: var(--text-3); }
+.legal-not_legal, .legal-banned { color: var(--text-3); }
