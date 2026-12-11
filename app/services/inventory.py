@@ -21,8 +21,14 @@ def normalize_finish(value: Optional[str]) -> str:
 def normalize_condition(value: Optional[str]) -> str:
     v = (value or "").strip().lower().replace(" ", "_").replace("-", "_")
     aliases = {"nm": "near_mint", "m": "mint", "ex": "excellent", "gd": "good", "lp": "light_played",
-               "pl": "played", "po": "poor", "light_play": "light_played", "": "near_mint"}
-    return aliases.get(v, v)
+               "pl": "played", "po": "poor", "light_play": "light_played", "": "near_mint",
+               # Nombres de otras apps (Moxfield, Deckbox, TCGplayer, Dragon Shield, Cardmarket...)
+               "nm_m": "near_mint", "near_mint_or_better": "near_mint", "nm/m": "near_mint",
+               "lightly_played": "light_played", "sp": "light_played", "slightly_played": "light_played",
+               "good_(lightly_played)": "light_played", "mp": "played", "moderately_played": "played",
+               "hp": "poor", "heavily_played": "poor", "dmg": "poor", "damaged": "poor"}
+    v = aliases.get(v, v)
+    return v if v in ("mint", "near_mint", "excellent", "good", "light_played", "played", "poor") else "near_mint"
 
 
 def get_location(db: Session, user_id: int, location_id: int) -> Location:

@@ -519,19 +519,113 @@
     </section>
 
     <!-- ===================== IMPORTAR ===================== -->
-    <section x-show="tab === 'import'" class="max-w-xl mx-auto space-y-4">
+    <section x-show="tab === 'import'" class="max-w-3xl mx-auto space-y-4">
         <h1 class="h-page">Importar</h1>
         <div class="panel-card p-5 space-y-3">
-            <h2 class="h-section">CSV de Manabox</h2>
-            <p class="text-[13px] faint">Exporta cada carpeta de Manabox a CSV e impórtala en su ubicación. Si una carta ya está en esa ubicación, se suma en vez de duplicarse.</p>
-            <input type="file" accept=".csv" class="field" x-ref="csv">
-            <select class="field" x-model="importLoc" aria-label="Ubicación de destino">
-                <option value="">Ubicación de destino</option>
-                <template x-for="l in locationTree()" :key="l.id"><option :value="l.id" x-text="l.label"></option></template>
-            </select>
-            <button class="btn-primary w-full" @click="importCsv()" :disabled="busy">Importar</button>
-            <p class="text-[13px] muted" x-show="importMsg" x-text="importMsg"></p>
+            <h2 class="h-section">Importar colección o lista</h2>
+            <p class="text-[13px] faint">CSV de Manabox, Moxfield, Archidekt, Deckbox, Dragon Shield, TCGplayer, Delver Lens, MTGGoldfish u otra app, decklists en texto (Arena, MTGO, Moxfield…) o el .dek de MTGO. Primero verás qué ha entendido y nada se importa hasta que lo confirmes.</p>
+            <div class="seg" role="tablist" aria-label="Origen">
+                <button :class="!imp.pasteOpen && 'on'" @click="imp.pasteOpen = false; impReset()">Archivo</button>
+                <button :class="imp.pasteOpen && 'on'" @click="imp.pasteOpen = true; impReset()">Pegar lista</button>
+            </div>
+            <input x-show="!imp.pasteOpen" type="file" accept=".csv,.tsv,.txt,.dek,text/csv,text/plain" class="field" x-ref="impFile" @change="impPreview()">
+            <template x-if="imp.pasteOpen">
+                <div class="space-y-2">
+                    <textarea class="field !h-40 font-mono text-[13px]" x-model="imp.paste" placeholder="1 Sol Ring&#10;4 Lightning Bolt (M10) 146&#10;Sideboard&#10;2 Negate"></textarea>
+                    <button class="btn-ghost w-full" @click="impPreview()" :disabled="imp.busy || !imp.paste.trim()">Ver qué ha entendido</button>
+                </div>
+            </template>
+            <p class="text-[13px] muted" x-show="imp.msg" x-text="imp.msg"></p>
+            <template x-if="imp.result">
+                <div class="space-y-1 text-[13px]">
+                    <p class="text-zinc-100" x-text="imp.result.title"></p>
+                    <template x-for="l in imp.result.lines" :key="l"><p class="muted" x-text="l"></p></template>
+                    <p x-show="imp.result.skipped.length" class="status-other_deck" x-text="`No reconocidas (${imp.result.skipped.length}): ${imp.result.skipped.slice(0, 15).join(', ')}${imp.result.skipped.length > 15 ? '…' : ''}`"></p>
+                </div>
+            </template>
         </div>
+
+        <template x-if="imp.preview">
+        <div class="panel-card p-5 space-y-4">
+            <div class="flex items-baseline justify-between gap-3 flex-wrap">
+                <h2 class="h-section">Vista previa</h2>
+                <p class="text-[13px] muted"><span class="tag" x-text="imp.preview.source"></span>
+                    <span class="num" x-text="`${imp.preview.total_rows} filas · ${imp.preview.total_copies} copias`"></span></p>
+            </div>
+
+            <details x-show="imp.preview.kind === 'csv'" class="text-[13px]" :open="!imp.preview.mapping.name && !imp.preview.mapping.scryfall_id">
+                <summary class="cursor-pointer muted">Columnas detectadas <span class="faint">(cámbialas si alguna está mal)</span></summary>
+                <div class="grid sm:grid-cols-2 gap-x-4 gap-y-2 mt-3">
+                    <template x-for="f in imp.preview?.fields || []" :key="f.id">
+                        <label class="flex items-center justify-between gap-2">
+                            <span class="muted" x-text="f.label"></span>
+                            <select class="field !w-44 !h-8 !text-[13px]" x-model="imp.mapping[f.id]" @change="impRemap()">
+                                <option value="">— no usar —</option>
+                                <template x-for="(h, i) in imp.preview?.headers || []" :key="i"><option :value="String(i)" :selected="String(i) === imp.mapping[f.id]" x-text="h"></option></template>
+                            </select>
+                        </label>
+                    </template>
+                </div>
+            </details>
+
+            <div class="overflow-x-auto">
+                <table class="table text-[13px]">
+                    <thead><tr><th>Cant.</th><th>En el archivo</th><th>Detalles</th><th>Se importa como</th></tr></thead>
+                    <tbody>
+                    <template x-for="(r, i) in imp.preview.sample" :key="i">
+                        <tr>
+                            <td class="num" x-text="r.quantity"></td>
+                            <td><span x-text="r.name || r.scryfall_id"></span>
+                                <span x-show="r.board !== 'main'" class="tag ml-1" x-text="r.board === 'commander' ? 'Comandante' : 'Banquillo'"></span>
+                                <span x-show="r.folder" class="faint" x-text="' · ' + r.folder"></span></td>
+                            <td class="faint" x-text="[r.set_code ? r.set_code.toUpperCase() + (r.number ? ' #' + r.number : '') : r.set_name, r.finish !== 'nonfoil' ? r.finish : '', r.condition !== 'near_mint' ? condLabel(r.condition) : '', r.language !== 'en' ? r.language.toUpperCase() : '', r.proxy ? 'Proxy' : '', r.purchase_price ? eur(r.purchase_price) : ''].filter(Boolean).join(' · ')"></td>
+                            <td>
+                                <span x-show="r.found" class="status-here" x-text="`${r.card_name} · ${r.card_set} #${r.card_number}`"></span>
+                                <span x-show="!r.found" class="status-other_deck">No reconocida</span>
+                            </td>
+                        </tr>
+                    </template>
+                    </tbody>
+                </table>
+                <p class="text-[12px] faint mt-1" x-show="imp.preview.total_rows > imp.preview.sample.length" x-text="`Se muestran las primeras ${imp.preview.sample.length} filas de ${imp.preview.total_rows}.`"></p>
+            </div>
+
+            <div x-show="imp.preview.kind === 'text'" class="seg" role="tablist" aria-label="Qué hacer con la lista">
+                <button :class="imp.mode === 'deck' && 'on'" @click="imp.mode = 'deck'">Crear un mazo</button>
+                <button :class="imp.mode === 'collection' && 'on'" @click="imp.mode = 'collection'">Añadir a la colección</button>
+            </div>
+
+            <template x-if="imp.preview.kind === 'text' && imp.mode === 'deck'">
+                <div class="space-y-2 text-[13px]">
+                    <input class="field" x-model="imp.deckName" placeholder="Nombre del mazo" aria-label="Nombre del mazo">
+                    <label class="flex items-center gap-2 muted cursor-pointer"><input type="checkbox" x-model="imp.deckAdd"> Añadir también sus cartas a la colección, en la ubicación del mazo</label>
+                    <p class="faint">Sin marcarla, solo se crea la lista en Mazos y luego puedes usar «Mover cartas al mazo» con las que ya tienes.</p>
+                </div>
+            </template>
+
+            <template x-if="imp.preview.kind === 'csv' || imp.mode === 'collection'">
+                <div class="space-y-2 text-[13px]">
+                    <label x-show="imp.preview.folders.length" class="flex items-start gap-2 muted cursor-pointer">
+                        <input type="checkbox" class="mt-1" x-model="imp.useFolders">
+                        <span>Crear una ubicación por carpeta del archivo (<span x-text="imp.preview.folders.map(f => f.name).slice(0, 6).join(', ') + (imp.preview.folders.length > 6 ? '…' : '')"></span>). Si ya existe una con el mismo nombre, se usa esa.</span>
+                    </label>
+                    <label x-show="imp.preview.boards.includes('side')" class="flex items-center gap-2 muted cursor-pointer"><input type="checkbox" x-model="imp.includeSide"> Incluir el banquillo</label>
+                    <label class="block space-y-1" x-show="!(imp.preview.folders.length && imp.useFolders)"><span class="label">Ubicación de destino</span>
+                        <select class="field" x-model="imp.loc" aria-label="Ubicación de destino">
+                            <template x-for="l in locationTree()" :key="l.id"><option :value="l.id" :selected="String(l.id) === imp.loc" x-text="l.label"></option></template>
+                        </select>
+                    </label>
+                    <p class="faint">Si una carta ya está en esa ubicación, se suma en vez de duplicarse.</p>
+                </div>
+            </template>
+
+            <div class="flex gap-2">
+                <button class="btn-ghost flex-1" @click="impReset()">Cancelar</button>
+                <button class="btn-primary flex-1" @click="impRun()" :disabled="imp.busy" x-text="imp.preview.kind === 'text' && imp.mode === 'deck' ? 'Crear mazo' : 'Importar'"></button>
+            </div>
+        </div>
+        </template>
+
         <div class="panel-card p-5 space-y-2 text-[13px] muted">
             <h2 class="h-section">Cómo repartir tu carpeta "Decks"</h2>
             <ol class="list-decimal ml-4 space-y-1.5 marker:text-zinc-500">
