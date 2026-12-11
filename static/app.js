@@ -43,7 +43,7 @@ function mtgApp() {
         busy: false,
         stats: { unique_cards: 0, total_cards: 0, value_eur: 0 },
         locations: [],
-        f: { q: '', location_id: '', set_code: '', sort: 'name', colors: [], color_mode: 'any', rarity: [], type: '', finish: '' },
+        f: { q: '', location_id: '', set_code: '', sort: 'price_desc', colors: [], color_mode: 'any', rarity: [], type: '', finish: '' },
         inv: { total: 0, page: 1, per_page: 60, results: [] },
         card: null,
         where: { total: 0, copies: [] },
@@ -134,7 +134,7 @@ function mtgApp() {
             return list.slice().sort(by);
         },
         setName(code) { return (this.sets.list.find(st => st.set_code === code) || {}).name || code.toUpperCase(); },
-        openSet(st) { this.f.set_code = st.set_code; this.view = 'grid'; this.f.sort = 'name'; this.search(1); },
+        openSet(st) { this.f.set_code = st.set_code; this.view = 'grid'; this.f.sort = 'price_desc'; this.search(1); },
 
         async loadLocations() { this.locations = await api('/locations'); },
         async loadStats() { this.stats = await api('/stats'); },

@@ -99,7 +99,7 @@ def search_inventory(
     set_code: Optional[str] = None,
     finish: Optional[str] = None,
     min_price: Optional[float] = None,
-    sort: str = Query("name", pattern="^(name|price_desc|price_asc|qty_desc|recent)$"),
+    sort: str = Query("price_desc", pattern="^(name|price_desc|price_asc|qty_desc|recent)$"),
     page: int = Query(1, ge=1),
     per_page: int = Query(60, ge=1, le=200),
     db: Session = Depends(get_db),
