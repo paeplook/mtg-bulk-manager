@@ -52,7 +52,7 @@ function mtgApp() {
         showBack: false,
         add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1, proxy: false },
         newLoc: { name: '', kind: 'box', parent_id: '' },
-        decks: [], deck: null, bulkDecks: { files: [], source: 'add', running: false, done: 0, results: [] }, deckView: 'list', deckHover: null, pullAsk: false, dissolve: { open: false, loc: null, plan: null, move_to: '', delete_decklist: false, busy: false }, newDeck: { name: '', decklist: '', location_id: '', add: true }, pullFrom: '',
+        decks: [], deck: null, bulkDecks: { files: [], source: 'add', running: false, done: 0, results: [] }, deckView: 'list', deckHover: null, deckRename: null, pullAsk: false, dissolve: { open: false, loc: null, plan: null, move_to: '', delete_decklist: false, busy: false }, newDeck: { name: '', decklist: '', location_id: '', add: true }, pullFrom: '',
         importLoc: '', importMsg: '',
         events: [], lastEventId: 0, toasts: [],
 
@@ -306,7 +306,7 @@ function mtgApp() {
         // ---------- Mazos ----------
         async loadDecks() { this.decks = await api('/decks'); if (!this.decks.length) this.deckForm = 'new'; },
         async openDeck(id) {
-            await this.safe(async () => { this.deck = await api(`/decks/${id}/check`); this.deckHover = null; });
+            await this.safe(async () => { this.deck = await api(`/decks/${id}/check`); this.deckHover = null; this.deckRename = null; });
         },
         deckGroupLabels: {
             Commander: 'Comandante', Creature: 'Criaturas', Planeswalker: 'Planeswalkers', Battle: 'Batallas',
@@ -423,6 +423,16 @@ function mtgApp() {
                 await Promise.all([this.loadDecks(), this.loadLocations()]);
                 this.refresh();
                 this.openDeck(deck.id);
+            });
+        },
+        async renameDeck() {
+            const name = (this.deckRename || '').trim();
+            if (!name) return;
+            await this.safe(async () => {
+                await api(`/decks/${this.deck.deck_id}`, { method: 'PATCH', json: { name } });
+                this.deck.name = name; this.deckRename = null;
+                this.toast('Nombre cambiado');
+                this.loadDecks();
             });
         },
         async editDeck() {

@@ -357,7 +357,15 @@
             <button class="btn-ghost btn-sm" @click="deck = null"><svg class="icon rotate-90"><use href="#i-chevron"/></svg>Todos los mazos</button>
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h1 class="h-page" x-text="deck?.name"></h1>
+                    <div class="flex items-center gap-2" x-show="deckRename === null">
+                        <h1 class="h-page" x-text="deck?.name"></h1>
+                        <button class="btn-icon btn-sm" @click="deckRename = deck.name; $nextTick(() => $refs.deckName.select())" title="Cambiar el nombre" aria-label="Cambiar el nombre del mazo"><svg class="icon"><use href="#i-pencil"/></svg></button>
+                    </div>
+                    <form class="flex items-center gap-2" x-show="deckRename !== null" @submit.prevent="renameDeck()">
+                        <input class="field h-page !h-auto !py-1 !w-[min(36rem,80vw)]" x-ref="deckName" x-model="deckRename" maxlength="100" aria-label="Nombre del mazo" @keydown.escape.stop="deckRename = null">
+                        <button class="btn-primary" type="submit">Guardar</button>
+                        <button class="btn-ghost" type="button" @click="deckRename = null">Cancelar</button>
+                    </form>
                     <p class="text-[13px] faint num" x-text="deck ? `${deck.total_cards} cartas · ${eur(deck.value_eur)} · faltan ${deck.missing_total} · ubicación: ${locName(deck.location_id) || 'sin asignar'}` : ''"></p>
                 </div>
                 <div class="flex gap-2 flex-wrap">
@@ -366,7 +374,7 @@
                         <template x-for="l in locationTree()" :key="l.id"><option :value="l.id" x-text="'Coger solo de ' + l.label"></option></template>
                     </select>
                     <button class="btn-primary" @click="pullAsk = true" :disabled="!deck?.location_id">Mover cartas al mazo</button>
-                    <button class="btn-icon" @click="editDeck()" title="Editar lista" aria-label="Editar lista"><svg class="icon"><use href="#i-pencil"/></svg></button>
+                    <button class="btn-icon" @click="editDeck()" title="Editar las cartas de la lista" aria-label="Editar las cartas de la lista"><svg class="icon"><use href="#i-pencil"/></svg></button>
                     <button class="btn-icon btn-danger" @click="deleteDeck()" title="Borrar lista" aria-label="Borrar lista"><svg class="icon"><use href="#i-trash"/></svg></button>
                 </div>
             </div>
@@ -741,7 +749,7 @@
         </template>
         <div class="flex gap-2 pt-1">
             <button class="btn-ghost flex-1" @click="dissolve.open = false">Cancelar</button>
-            <button class="btn-primary flex-1" @click="confirmDissolve()" :disabled="dissolve.busy || (dissolve.plan?.unknown && !dissolve.move_to)">Borrar mazo y devolver cartas</button>
+            <button class="btn-primary flex-1" @click="confirmDissolve()" :disabled="dissolve.busy || !!(dissolve.plan?.unknown && !dissolve.move_to)">Borrar mazo y devolver cartas</button>
         </div>
     </div>
 </div>
