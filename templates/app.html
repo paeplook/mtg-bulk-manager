@@ -13,6 +13,7 @@
         localStorage.setItem('tema', '{{ tema }}'); document.documentElement.dataset.tema = '{{ tema }}';</script>
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="{{ '#111110' if user.theme == 'taller' else '#f2eee4' }}">
+    <script defer src="/static/vendor/qrcode.min.js?v={{ v }}"></script>
     <script defer src="/static/app.js?v={{ v }}"></script>
     <script defer src="/static/vendor/alpine.min.js?v={{ v }}"></script>
 </head>
@@ -70,6 +71,89 @@
 </nav>
 
 <main class="max-w-7xl mx-auto px-4 pt-6 pb-24 md:pb-10 space-y-4">
+
+    <!-- ===================== INICIO ===================== -->
+    <section x-show="tab === 'home'" class="home">
+        <header class="home-head">
+            <h1 class="h-page">Hola, {{ user.username }}</h1>
+            <p class="muted num" x-text="`${stats.total_cards} cartas · ${stats.unique_cards} distintas · ${eur(stats.value_eur)} · ${decks.length} mazos`"></p>
+        </header>
+        <div class="home-grid">
+            <button class="home-tile" @click="go('collection')">
+                <div class="home-art"><template x-if="homeCollectionArt()"><img :src="homeCollectionArt()" alt="" loading="lazy"></template></div>
+                <div class="home-body">
+                    <svg class="icon icon-lg"><use href="#i-grid"/></svg>
+                    <h2>Colección</h2>
+                    <p class="muted">Todas tus cartas, dónde está cada una y cuánto vale.</p>
+                    <span class="home-meta num" x-text="`${stats.total_cards} cartas · ${eur(stats.value_eur)}`"></span>
+                </div>
+            </button>
+            <button class="home-tile" @click="go('decks')">
+                <div class="home-art home-art-split">
+                    <template x-for="u in homeArts()" :key="u"><img :src="u" alt="" loading="lazy"></template>
+                </div>
+                <div class="home-body">
+                    <svg class="icon icon-lg"><use href="#i-layers"/></svg>
+                    <h2>Mazos</h2>
+                    <p class="muted">Tus listas, qué te falta y dónde está cada carta.</p>
+                    <span class="home-meta num" x-text="`${decks.length} mazos`"></span>
+                </div>
+            </button>
+            <button class="home-tile" @click="go('apps')">
+                <div class="home-art home-art-app"><img src="/static/icons/icon-192.png" alt=""></div>
+                <div class="home-body">
+                    <svg class="icon icon-lg"><use href="#i-phone"/></svg>
+                    <h2>Aplicaciones</h2>
+                    <p class="muted">Instala el escáner en tu móvil y añade cartas con la cámara.</p>
+                    <span class="home-meta" x-text="installed ? 'Ya instalado aquí' : 'Android y iPhone'"></span>
+                </div>
+            </button>
+        </div>
+    </section>
+
+    <!-- ===================== APLICACIONES ===================== -->
+    <section x-show="tab === 'apps'" class="max-w-5xl mx-auto space-y-5">
+        <button class="btn-ghost" @click="go('home')"><svg class="icon rotate-90"><use href="#i-chevron"/></svg>Inicio</button>
+        <div class="app-card">
+            <img src="/static/icons/icon-192.png" alt="" class="app-icon">
+            <div class="min-w-0">
+                <h1 class="h-page">Escáner MTG</h1>
+                <p class="muted">Haz una foto a una carta, la reconoce y eliges en qué ubicación guardarla. Funciona como una app más del móvil, con su icono en la pantalla de inicio.</p>
+                <div class="flex flex-wrap gap-2 pt-3">
+                    <button class="btn-primary" x-show="installEvt" @click="installApp()"><svg class="icon"><use href="#i-download"/></svg>Instalar en este dispositivo</button>
+                    <span class="app-ok" x-show="installed">✓ Ya está instalado en este dispositivo</span>
+                    <a class="btn-ghost" href="/scan"><svg class="icon"><use href="#i-scan"/></svg>Abrir el escáner aquí</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div class="panel-card p-4 space-y-2" x-show="platform === 'desktop'">
+                <h2 class="h-section">Desde el ordenador</h2>
+                <p class="text-[14px] muted">Escanea este código con la cámara del móvil para abrir el escáner. Luego instálalo como se explica abajo.</p>
+                <div class="qr" x-html="qrSvg(scanUrl)"></div>
+                <button class="text-[13px] faint underline break-all text-left" @click="copyScanUrl()" x-text="scanUrl" title="Copiar enlace"></button>
+            </div>
+            <div class="panel-card p-4 space-y-2" :class="platform === 'android' && 'ring-1 ring-[var(--accent)]'" x-show="platform !== 'ios'">
+                <h2 class="h-section">Android</h2>
+                <ol class="steps">
+                    <li>Abre <b>/scan</b> en Chrome.</li>
+                    <li>Pulsa <b>Instalar</b> arriba, o en el menú <b>⋮</b> elige <b>Instalar aplicación</b> (a veces dice <b>Añadir a pantalla de inicio</b>).</li>
+                    <li>Abre <b>Escáner MTG</b> desde el icono y permite la cámara.</li>
+                </ol>
+            </div>
+            <div class="panel-card p-4 space-y-2" :class="platform === 'ios' && 'ring-1 ring-[var(--accent)]'">
+                <h2 class="h-section">iPhone y iPad</h2>
+                <ol class="steps">
+                    <li>Abre <b>/scan</b> en <b>Safari</b>.</li>
+                    <li>Pulsa <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li>
+                    <li>Elige <b>Añadir a pantalla de inicio</b> y luego <b>Añadir</b>.</li>
+                    <li>Abre <b>Escáner MTG</b> desde el icono y permite la cámara.</li>
+                </ol>
+            </div>
+        </div>
+        <p class="text-[13px] faint">Para entrar necesitas tener acceso a esta web desde el móvil, con la misma cuenta.</p>
+    </section>
 
     <!-- ===================== COLECCIÓN ===================== -->
     <section x-show="tab === 'collection'" class="space-y-3">
