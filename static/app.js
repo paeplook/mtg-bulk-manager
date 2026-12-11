@@ -15,11 +15,11 @@ async function api(path, opts = {}) {
 function mtgApp() {
     return {
         tabs: [
-            { id: 'collection', label: 'Colección' },
-            { id: 'locations', label: 'Ubicaciones' },
-            { id: 'decks', label: 'Mazos' },
-            { id: 'import', label: 'Importar' },
-            { id: 'activity', label: 'Actividad' },
+            { id: 'collection', label: 'Colección', icon: 'grid' },
+            { id: 'locations', label: 'Ubicaciones', icon: 'box' },
+            { id: 'decks', label: 'Mazos', icon: 'layers' },
+            { id: 'import', label: 'Importar', icon: 'upload' },
+            { id: 'activity', label: 'Actividad', icon: 'clock' },
         ],
         rarities: [
             { id: 'common', label: 'Común' }, { id: 'uncommon', label: 'Infrecuente' },
@@ -36,6 +36,7 @@ function mtgApp() {
         ],
         tab: 'collection',
         view: 'grid',
+        filtersOpen: false,
         busy: false,
         stats: { unique_cards: 0, total_cards: 0, value_eur: 0 },
         locations: [],
