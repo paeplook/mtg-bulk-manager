@@ -729,13 +729,13 @@
                     </template>
                 </ul>
                 <div x-show="dissolve.plan.unknown" class="space-y-1">
-                    <p><b class="num text-zinc-100" x-text="dissolve.plan.unknown"></b> cartas entraron directamente en el mazo (por ejemplo, al subir la decklist) y no tienen otro sitio. Muévelas a:</p>
+                    <p><b class="num text-zinc-100" x-text="dissolve.plan.unknown"></b> cartas no estaban antes en ninguna otra ubicación: se crearon directamente dentro del mazo (al subir la decklist con «añadir a la colección» o al añadirlas a mano en el mazo), así que no hay un sitio al que devolverlas. ¿Dónde las guardas?</p>
                     <select class="field" x-model="dissolve.move_to" aria-label="Dónde dejar las cartas sin origen">
                         <template x-for="l in locationTree().filter(x => x.id !== dissolve.loc.id)" :key="l.id"><option :value="l.id" :selected="String(l.id) === dissolve.move_to" x-text="l.label"></option></template>
                     </select>
                 </div>
                 <label x-show="dissolve.plan.decklists" class="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" x-model="dissolve.delete_decklist"> Borrar también la lista en Mazos (si no, se queda sin ubicación)
+                    <input type="checkbox" x-model="dissolve.delete_decklist"> Borrar también la lista del mazo (si no, la lista se queda en Mazos, sin cartas asignadas)
                 </label>
             </div>
         </template>
