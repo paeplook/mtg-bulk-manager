@@ -48,6 +48,7 @@ function mtgApp() {
         card: null,
         where: { total: 0, copies: [] },
         tr: { loading: false, data: null, error: '' },
+        legal: { loading: false, data: null, error: '' },
         whereLoc: null, whereAll: false,
         showBack: false,
         add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1, proxy: false },
@@ -193,9 +194,42 @@ function mtgApp() {
             if (w.copies.length) { this.card = w.copies[0].card; this.showBack = false; this.where = w; this.whereLoc = null; this.whereAll = false; this.loadTranslation(); }
             else this.openAdd(name);
         },
+        // Legalidad por formato: se carga al abrir el desplegable (o al abrir la ficha si ya está guardada).
+        legalFormats: [
+            ['standard', 'Standard'], ['pioneer', 'Pioneer'], ['modern', 'Modern'], ['legacy', 'Legacy'],
+            ['vintage', 'Vintage'], ['commander', 'Commander'], ['oathbreaker', 'Oathbreaker'], ['pauper', 'Pauper'],
+            ['paupercommander', 'Pauper Commander'], ['brawl', 'Brawl'], ['standardbrawl', 'Standard Brawl'],
+            ['historic', 'Historic'], ['timeless', 'Timeless'], ['alchemy', 'Alchemy'], ['premodern', 'Premodern'],
+            ['penny', 'Penny Dreadful'], ['duel', 'Duel Commander'], ['predh', 'PreDH'], ['oldschool', 'Old School'],
+            ['gladiator', 'Gladiator'], ['future', 'Future'],
+        ],
+        legalStatus: { legal: 'Legal', not_legal: 'No legal', banned: 'Prohibida', restricted: 'Restringida' },
+        async loadLegal() {
+            const id = this.card?.id;
+            if (!id) return;
+            this.legal = { loading: true, data: null, error: '' };
+            try {
+                const data = await api(`/cards/${id}/legalities`);
+                if (this.card?.id === id) this.legal = { loading: false, data, error: '' };
+            } catch (e) {
+                if (this.card?.id === id) this.legal = { loading: false, data: null, error: e.message };
+            }
+        },
+        legalRows() {
+            const d = this.legal.data || {};
+            return this.legalFormats.filter(([id]) => id in d)
+                .map(([id, label]) => ({ id, label, status: d[id], statusLabel: this.legalStatus[d[id]] || d[id] }));
+        },
+        legalSummary() {
+            if (!this.legal.data) return 'Pulsa para ver en qué formatos es legal';
+            const legal = this.legalRows().filter(f => f.status === 'legal').map(f => f.label);
+            return legal.length ? `Legal en ${legal.length} formatos` : 'No es legal en ningún formato';
+        },
         async loadTranslation() {
             const id = this.card.id;
             this.tr = { loading: true, data: null, error: '' };
+            this.legal = { loading: false, data: null, error: '' };
+            if (document.querySelector('.legal-box')?.open) this.loadLegal();
             try {
                 const data = await api(`/cards/${id}/translation?lang=es`);
                 if (this.card?.id === id) this.tr = { loading: false, data, error: '' };

@@ -70,6 +70,23 @@ def named(name: str, db: Session = Depends(get_db), user: User = Depends(get_cur
     return card_out(db.get(Card, data["id"]))
 
 
+@router.get("/{card_id}/legalities")
+def card_legalities(card_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """En qué formatos es legal la carta. Se guarda con la carta; si aún no la tiene, se pide a Scryfall."""
+    card = db.get(Card, card_id)
+    if card is None or card.legalities is None:
+        try:
+            data = scryfall.card_by_id(card_id)
+        except scryfall.ScryfallError as exc:
+            _unavailable(exc)
+        if not data:
+            raise HTTPException(status_code=404, detail="Carta no encontrada.")
+        catalog.upsert_cards(db, [data])
+        db.commit()
+        card = db.get(Card, card_id)
+    return card.legalities or {}
+
+
 @router.get("/{card_id}/translation")
 def card_translation(card_id: str, lang: str = Query("es", pattern="^[a-z]{2,3}$"),
                      db: Session = Depends(get_db), user: User = Depends(get_current_user)):

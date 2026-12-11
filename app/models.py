@@ -27,7 +27,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -88,6 +88,7 @@ class Card(Base):
     image_small: Mapped[Optional[str]] = mapped_column(Text)
     image_normal: Mapped[Optional[str]] = mapped_column(Text)
     image_back: Mapped[Optional[str]] = mapped_column(Text)  # cara de atrás (solo cartas de dos caras)
+    legalities: Mapped[Optional[dict]] = mapped_column(JSONB)  # formato -> legal / not_legal / banned / restricted
     price_eur: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))
     price_eur_foil: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))
     price_usd: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))

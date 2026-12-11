@@ -692,6 +692,21 @@
                     </div>
                 </template>
             </div>
+            <details class="legal-box" @toggle="$event.target.open && !legal.data && !legal.loading && loadLegal()">
+                <summary>
+                    <span class="h-section !text-[15px]">Legalidad</span>
+                    <span class="text-[13px] faint" x-text="legalSummary()"></span>
+                </summary>
+                <p x-show="legal.loading" class="text-[13px] faint pt-2">Cargando…</p>
+                <p x-show="legal.error" class="text-[13px] faint pt-2" x-text="legal.error"></p>
+                <div class="legal-grid" x-show="legal.data">
+                    <template x-for="f in legalRows()" :key="f.id">
+                        <div class="legal-row" :class="'legal-' + f.status" :title="f.label + ': ' + f.statusLabel">
+                            <i class="legal-dot"></i><span x-text="f.label"></span><span class="faint ml-auto text-[11px]" x-text="f.statusLabel"></span>
+                        </div>
+                    </template>
+                </div>
+            </details>
             <div class="flex flex-wrap items-end justify-between gap-2">
                 <div>
                     <h4 class="h-section">¿Dónde está?</h4>
