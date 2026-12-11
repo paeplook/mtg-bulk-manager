@@ -1,20 +1,20 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
+<html lang="es" class="dark" data-v="{{ v }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Colección MTG</title>
-    <link href="/static/tailwind.css" rel="stylesheet" />
-    <link href="/static/vendor/mana/css/mana.min.css" rel="stylesheet" />
-    <link href="/static/style.css" rel="stylesheet" />
+    <link href="/static/tailwind.css?v={{ v }}" rel="stylesheet" />
+    <link href="/static/vendor/mana/css/mana.min.css?v={{ v }}" rel="stylesheet" />
+    <link href="/static/style.css?v={{ v }}" rel="stylesheet" />
     {% set tema = user.theme if user.theme in ('catalogo', 'taller') else 'catalogo' %}
-    <link id="tema-css" href="/static/themes/{{ tema }}.css" rel="stylesheet" />
+    <link id="tema-css" href="/static/themes/{{ tema }}.css?v={{ v }}" rel="stylesheet" />
     <script>/* El estilo se guarda en la cuenta; se copia aquí para que el login lo use también. */
         localStorage.setItem('tema', '{{ tema }}'); document.documentElement.dataset.tema = '{{ tema }}';</script>
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="{{ '#111110' if user.theme == 'taller' else '#f2eee4' }}">
-    <script defer src="/static/app.js"></script>
-    <script defer src="/static/vendor/alpine.min.js"></script>
+    <script defer src="/static/app.js?v={{ v }}"></script>
+    <script defer src="/static/vendor/alpine.min.js?v={{ v }}"></script>
 </head>
 <body class="min-h-screen" x-data="mtgApp()" x-cloak>
 

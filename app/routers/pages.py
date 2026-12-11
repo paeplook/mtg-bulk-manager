@@ -1,3 +1,5 @@
+import hashlib
+from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Request
@@ -10,6 +12,18 @@ from ..security import get_optional_user
 
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory="templates")
+
+
+def _asset_version() -> str:
+    """Huella de los CSS y JS: cambia en cada despliegue que los toque, así el navegador no usa copias viejas."""
+    h = hashlib.sha1()
+    for path in sorted(Path("static").rglob("*")):
+        if path.suffix in {".css", ".js"} and path.is_file():
+            h.update(path.read_bytes())
+    return h.hexdigest()[:10]
+
+
+templates.env.globals["v"] = _asset_version()
 
 
 @router.get("/", response_class=HTMLResponse)

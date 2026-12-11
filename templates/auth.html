@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
+<html lang="es" class="dark" data-v="{{ v }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ 'Entrar' if mode == 'login' else 'Crear cuenta' }} · Colección MTG</title>
-    <link href="/static/tailwind.css" rel="stylesheet" />
-    <link href="/static/style.css" rel="stylesheet" />
-    <link id="tema-css" href="/static/themes/catalogo.css" rel="stylesheet" />
+    <link href="/static/tailwind.css?v={{ v }}" rel="stylesheet" />
+    <link href="/static/style.css?v={{ v }}" rel="stylesheet" />
+    <link id="tema-css" href="/static/themes/catalogo.css?v={{ v }}" rel="stylesheet" />
     <script>/* Sin sesión: se usa el último estilo de esta cuenta en este navegador. */
-        (function () { if (localStorage.getItem('tema') === 'taller') document.getElementById('tema-css').href = '/static/themes/taller.css'; })();</script>
+        (function () { if (localStorage.getItem('tema') === 'taller') document.getElementById('tema-css').href = '/static/themes/taller.css?v={{ v }}'; })();</script>
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#0b0b0d">
 </head>

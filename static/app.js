@@ -377,7 +377,7 @@ function mtgApp() {
             this.tema = t;
             localStorage.setItem('tema', t);
             document.documentElement.dataset.tema = t;
-            document.getElementById('tema-css').href = `/static/themes/${t}.css`;
+            document.getElementById('tema-css').href = `/static/themes/${t}.css?v=${document.documentElement.dataset.v || ''}`;
             document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'taller' ? '#111110' : '#f2eee4');
             await this.safe(() => api('/auth/me', { method: 'PATCH', json: { theme: t } }));
         },
