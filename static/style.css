@@ -224,3 +224,37 @@ button:disabled, .btn-primary:disabled, .btn-ghost:disabled { opacity: .4; curso
 .deck-cover-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
 .deck-cover-pips { position: absolute; left: 10px; bottom: 8px; display: flex; gap: 2px; font-size: .95rem; }
 .deck-cover-name { font-weight: 600; font-size: 1rem; color: var(--text); }
+
+/* Selector de vista (Cartas / Lista / Ediciones) */
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.seg button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; font-size: .875rem; color: var(--text-2); }
+.seg button + button { border-left: 1px solid var(--line-strong); }
+.seg button:hover { color: var(--text); background: var(--surface-2); }
+.seg button.on { color: var(--text); background: var(--surface-2); box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Filas de edición */
+.set-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 16px; text-align: left; transition: background .12s; }
+.set-row:hover { background: var(--surface-2); }
+.set-icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; }
+.set-icon img { width: 26px; height: 26px; object-fit: contain; }
+.set-progress { width: 26%; max-width: 260px; }
+.set-bar { display: block; height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.set-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+
+/* Estadísticas de mazo */
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.stat-tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.stat-tile b { font-size: 1.6rem; font-weight: 600; color: var(--text); line-height: 1.15; }
+.stat-tile small { font-size: 12px; }
+.curve { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; max-width: 560px; height: 190px; }
+.curve-col { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.curve-track { flex: 1; width: 100%; display: flex; align-items: flex-end; border-bottom: 1px solid var(--line-strong); }
+.curve-track i { display: block; width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; transition: height .2s; }
+.curve-col:hover .curve-track i { background: var(--accent-hover); }
+.curve-x { font-size: 12px; color: var(--text-2); margin-top: 4px; }
+.curve-n { font-size: 12px; color: var(--text-3); }
+.hbar { display: grid; grid-template-columns: 9rem 1fr 3rem; align-items: center; gap: 10px; padding: 5px 0; font-size: 13px; color: var(--text-2); }
+.hbar-label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hbar-track { height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.hbar-track i { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+.hbar-n { text-align: right; color: var(--text); }

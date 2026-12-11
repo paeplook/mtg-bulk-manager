@@ -76,19 +76,71 @@
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <h1 class="h-page">Colección</h1>
-                <p class="text-[13px] faint num" x-text="`${inv.total} cartas distintas`"></p>
+                <p class="text-[13px] faint num" x-text="view === 'sets' ? `${setsFiltered().length} ediciones` : `${inv.total} cartas distintas`"></p>
             </div>
             <div class="flex items-center gap-2">
-                <button class="btn-ghost" @click="view = view === 'grid' ? 'list' : 'grid'" :title="view === 'grid' ? 'Ver como lista' : 'Ver como cuadrícula'">
-                    <svg class="icon"><use :href="view === 'grid' ? '#i-list' : '#i-grid'"/></svg><span class="hidden sm:inline" x-text="view === 'grid' ? 'Lista' : 'Cuadrícula'"></span>
-                </button>
+                <div class="seg" role="group" aria-label="Vista">
+                    <button :class="view === 'grid' && 'on'" @click="setView('grid')" title="Cuadrícula"><svg class="icon"><use href="#i-grid"/></svg><span class="hidden sm:inline">Cartas</span></button>
+                    <button :class="view === 'list' && 'on'" @click="setView('list')" title="Lista"><svg class="icon"><use href="#i-list"/></svg><span class="hidden sm:inline">Lista</span></button>
+                    <button :class="view === 'sets' && 'on'" @click="setView('sets')" title="Por edición"><svg class="icon"><use href="#i-stack"/></svg><span class="hidden sm:inline">Ediciones</span></button>
+                </div>
                 <a class="btn-ghost" :href="'/api/v1/export.csv' + (f.location_id ? '?location_id=' + f.location_id : '')" title="Descargar CSV">
                     <svg class="icon"><use href="#i-download"/></svg><span class="hidden sm:inline">CSV</span>
                 </a>
             </div>
         </div>
 
-        <div class="panel-card p-3 space-y-3">
+        <!-- Vista por edición -->
+        <div x-show="view === 'sets'" class="space-y-3">
+            <div class="panel-card p-3 flex flex-col md:flex-row gap-2">
+                <div class="relative flex-1">
+                    <svg class="icon absolute left-3 top-2.5 faint"><use href="#i-search"/></svg>
+                    <input class="field !pl-9" placeholder="Buscar edición" x-model="setQ">
+                </div>
+                <select class="field md:w-56" x-model="f.location_id" @change="loadSets()" aria-label="Ubicación">
+                    <option value="">Todas las ubicaciones</option>
+                    <template x-for="l in locationTree()" :key="l.id"><option :value="l.id" x-text="l.label"></option></template>
+                </select>
+                <select class="field md:w-48" x-model="setSort" aria-label="Orden">
+                    <option value="released">Más recientes</option>
+                    <option value="name">Nombre</option>
+                    <option value="progress">Más completas</option>
+                    <option value="unique">Más cartas</option>
+                    <option value="value">Más valor</option>
+                </select>
+            </div>
+            <div class="panel-card divide-y divide-white/5">
+                <template x-for="st in setsFiltered()" :key="st.set_code">
+                    <button class="set-row" @click="openSet(st)">
+                        <span class="set-icon"><img x-show="st.icon" :src="st.icon" alt="" loading="lazy"></span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-zinc-100 truncate" x-text="st.name"></span>
+                            <span class="block text-xs faint num" x-text="[st.set_code.toUpperCase(), st.released ? st.released.slice(0, 4) : ''].filter(Boolean).join(' · ')"></span>
+                        </span>
+                        <span class="set-progress hidden sm:block" x-show="st.card_count">
+                            <span class="set-bar"><i :style="`width:${setPct(st)}%`"></i></span>
+                        </span>
+                        <span class="w-24 text-right num shrink-0">
+                            <span class="block text-zinc-100" x-text="st.card_count ? `${st.unique} / ${st.card_count}` : st.unique"></span>
+                            <span class="block text-xs faint" x-text="st.card_count ? `${setPct(st)} %` : 'cartas'"></span>
+                        </span>
+                        <span class="w-24 text-right num shrink-0 hidden md:block">
+                            <span class="block text-zinc-100" x-text="eur(st.value_eur)"></span>
+                            <span class="block text-xs faint" x-text="`${st.quantity} copias`"></span>
+                        </span>
+                    </button>
+                </template>
+                <p x-show="!setsFiltered().length" class="px-4 py-8 text-center text-[13px] faint" x-text="sets.loading ? 'Cargando ediciones…' : 'No hay ediciones con ese nombre.'"></p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2" x-show="view !== 'sets' && f.set_code">
+            <span class="chip chip-on"><span x-text="'Edición: ' + setName(f.set_code)"></span>
+                <button @click="f.set_code = ''; search(1)" aria-label="Quitar filtro de edición"><svg class="icon !w-3.5 !h-3.5"><use href="#i-x"/></svg></button></span>
+            <button class="btn-ghost btn-sm" @click="setView('sets')">Ver todas las ediciones</button>
+        </div>
+
+        <div class="panel-card p-3 space-y-3" x-show="view !== 'sets'">
             <div class="flex flex-col md:flex-row gap-2">
                 <div class="relative flex-1">
                     <svg class="icon absolute left-3 top-2.5 faint"><use href="#i-search"/></svg>
@@ -164,12 +216,12 @@
             </table>
         </div>
 
-        <div class="flex justify-center items-center gap-3 pt-2" x-show="inv.total > inv.per_page">
+        <div class="flex justify-center items-center gap-3 pt-2" x-show="view !== 'sets' && inv.total > inv.per_page">
             <button class="btn-ghost" :disabled="inv.page <= 1" @click="search(inv.page - 1)">Anterior</button>
             <span class="text-[13px] faint num" x-text="`Página ${inv.page} de ${Math.ceil(inv.total / inv.per_page)}`"></span>
             <button class="btn-ghost" :disabled="inv.page * inv.per_page >= inv.total" @click="search(inv.page + 1)">Siguiente</button>
         </div>
-        <div x-show="!inv.results.length" class="text-center py-16 space-y-3">
+        <div x-show="view !== 'sets' && !inv.results.length" class="text-center py-16 space-y-3">
             <p class="h-section">No hay cartas con estos filtros</p>
             <p class="text-[13px] faint">Quita algún filtro, importa tu CSV de Manabox o añade cartas a mano.</p>
             <div class="flex justify-center gap-2"><button class="btn-ghost" @click="go('import')">Importar CSV</button><button class="btn-primary" @click="openAdd()">Añadir carta</button></div>
@@ -323,8 +375,9 @@
                     <button class="chip" :class="deckView === 'list' && 'chip-on'" @click="deckView = 'list'">Lista</button>
                     <button class="chip" :class="deckView === 'visual' && 'chip-on'" @click="deckView = 'visual'">Visual</button>
                     <button class="chip" :class="deckView === 'status' && 'chip-on'" @click="deckView = 'status'">Dónde está</button>
+                    <button class="chip" :class="deckView === 'stats' && 'chip-on'" @click="deckView = 'stats'">Estadísticas</button>
                 </div>
-                <span class="inline-flex items-center gap-1.5"><i class="dot status-here"></i>En este mazo</span><span class="inline-flex items-center gap-1.5"><i class="dot status-free"></i>Libre</span><span class="inline-flex items-center gap-1.5"><i class="dot status-other_deck"></i>En otro mazo</span><span class="inline-flex items-center gap-1.5"><i class="dot status-missing"></i>No la tienes</span>
+                <span x-show="deckView !== 'stats'" class="contents"><span class="inline-flex items-center gap-1.5"><i class="dot status-here"></i>En este mazo</span><span class="inline-flex items-center gap-1.5"><i class="dot status-free"></i>Libre</span><span class="inline-flex items-center gap-1.5"><i class="dot status-other_deck"></i>En otro mazo</span><span class="inline-flex items-center gap-1.5"><i class="dot status-missing"></i>No la tienes</span></span>
             </div>
 
             <!-- Vista lista: columnas por tipo con vista previa de la carta -->
@@ -368,6 +421,66 @@
                     </div>
                 </template>
             </div>
+
+            <!-- Vista estadísticas: curva de maná, colores, tipos y cartas más caras -->
+            <template x-if="deckView === 'stats' && deck">
+            <div class="space-y-4" x-data="{ st: null }" x-effect="st = deckStats()">
+                <div class="stat-tiles">
+                    <div class="stat-tile"><span class="label">Cartas</span><b class="num" x-text="st?.total"></b></div>
+                    <div class="stat-tile"><span class="label">Coste medio</span><b class="num" x-text="st?.avg"></b><small class="faint">sin tierras</small></div>
+                    <div class="stat-tile"><span class="label">Tierras</span><b class="num" x-text="st?.lands"></b><small class="faint" x-text="st ? st.spells + ' hechizos' : ''"></small></div>
+                    <div class="stat-tile"><span class="label">Valor</span><b class="num" x-text="eur(st?.value)"></b></div>
+                </div>
+                <div class="grid lg:grid-cols-2 gap-4">
+                    <div class="panel-card p-4">
+                        <h3 class="h-section mb-3">Curva de maná</h3>
+                        <div class="curve" role="img" :aria-label="'Curva de maná: ' + (st?.curve || []).map(b => b.label + ': ' + b.count).join(', ')">
+                            <template x-for="b in st?.curve || []" :key="b.label">
+                                <div class="curve-col" :title="`Coste ${b.label}: ${b.count} carta${b.count === 1 ? '' : 's'}`">
+                                    <div class="curve-track"><i :style="`height:${b.count ? Math.max(3, b.count * 100 / st.curveMax) : 0}%`"></i></div>
+                                    <span class="curve-x num" x-text="b.label"></span>
+                                    <span class="curve-n num" x-text="b.count"></span>
+                                </div>
+                            </template>
+                        </div>
+                        <p class="text-[12px] faint mt-2">Coste de maná de los hechizos (sin tierras ni banquillo). Debajo, el número de cartas.</p>
+                    </div>
+                    <div class="panel-card p-4">
+                        <h3 class="h-section mb-3">Colores</h3>
+                        <template x-for="x in st?.colors || []" :key="x.key">
+                            <div class="hbar" :title="`${x.label}: ${x.count} símbolos (${x.pct}%)`">
+                                <span class="hbar-label"><i class="ms ms-cost ms-shadow" :class="'ms-' + x.key.toLowerCase()"></i> <span x-text="x.label"></span></span>
+                                <span class="hbar-track"><i :style="`width:${x.pct}%`"></i></span>
+                                <span class="hbar-n num" x-text="x.pct + '%'"></span>
+                            </div>
+                        </template>
+                        <p x-show="!st?.colors.length" class="text-[13px] faint">Sin símbolos de maná todavía (faltan datos de Scryfall).</p>
+                        <p class="text-[12px] faint mt-2">Proporción de símbolos de maná en los costes.</p>
+                    </div>
+                    <div class="panel-card p-4">
+                        <h3 class="h-section mb-3">Tipos</h3>
+                        <template x-for="t in st?.types || []" :key="t.label">
+                            <div class="hbar" :title="`${t.label}: ${t.count}`">
+                                <span class="hbar-label" x-text="t.label"></span>
+                                <span class="hbar-track"><i :style="`width:${t.count * 100 / st.typeMax}%`"></i></span>
+                                <span class="hbar-n num" x-text="t.count"></span>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="panel-card p-4">
+                        <h3 class="h-section mb-3">Las más caras</h3>
+                        <template x-for="c in st?.top || []" :key="c.board + c.card_name">
+                            <button class="deck-row w-full" @click="openDeckCard(c)">
+                                <span class="truncate flex-1 text-left" x-text="c.card_name"></span>
+                                <span class="num faint" x-show="c.needed > 1" x-text="c.needed + '×'"></span>
+                                <span class="num" x-text="eur(c.price_eur)"></span>
+                            </button>
+                        </template>
+                        <p x-show="!st?.top.length" class="text-[13px] faint">Aún no hay precios.</p>
+                    </div>
+                </div>
+            </div>
+            </template>
 
             <div class="panel-card overflow-x-auto" x-show="deckView === 'status'">
                 <table class="table">
@@ -445,9 +558,16 @@
     <div class="modal modal-card grid gap-8 items-start" :class="cardImage() && 'md:grid-cols-[minmax(0,380px)_1fr]'" x-show="card" x-transition:enter="t-enter" x-transition:enter-start="t-from" x-transition:enter-end="t-to">
         <div class="flex flex-col items-center gap-2 md:sticky md:top-0" x-show="cardImage()">
             <img :src="cardImage()" class="card-img w-full max-w-[260px] md:max-w-[380px] shadow-2xl" :alt="card?.name">
-            <div class="flex gap-1" x-show="tr.data?.image_large">
-                <button class="chip" :class="!showEs && 'chip-on'" @click="showEs = false">Inglés</button>
-                <button class="chip" :class="showEs && 'chip-on'" @click="showEs = true">Español</button>
+            <div class="flex flex-wrap justify-center gap-1">
+                <button class="chip" x-show="hasBack()" @click="showBack = !showBack" :title="showBack ? 'Ver la cara de delante' : 'Ver la cara de atrás'">
+                    <svg class="icon"><use href="#i-flip"/></svg><span x-text="showBack ? 'Ver delante' : 'Girar'"></span>
+                </button>
+                <template x-if="tr.data?.image_large">
+                    <div class="flex gap-1">
+                        <button class="chip" :class="!showEs && 'chip-on'" @click="showEs = false">Inglés</button>
+                        <button class="chip" :class="showEs && 'chip-on'" @click="showEs = true">Español</button>
+                    </div>
+                </template>
             </div>
         </div>
         <div class="space-y-5 min-w-0">

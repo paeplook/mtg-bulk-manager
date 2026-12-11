@@ -59,3 +59,9 @@ body { font-family: "Plex Sans", system-ui, sans-serif; background: var(--bg); }
 .table th { font-size: .65rem; border-bottom: 1px solid var(--line-strong); }
 .table td { padding: 6px 12px; }
 .divider-v { background: var(--line-strong); }
+.set-icon img { filter: invert(1) brightness(.9); }
+.seg { border-radius: 0; } .seg button { font-family: "Plex Mono", monospace; text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; }
+.seg button.on { box-shadow: inset 0 -2px 0 var(--text); }
+.set-bar { border-radius: 0; } .set-bar i { background: var(--text); }
+.curve-track i, .hbar-track, .hbar-track i, .stat-tile { border-radius: 0; }
+.stat-tile b { font-family: "IBM Plex Mono", monospace; font-weight: 500; }

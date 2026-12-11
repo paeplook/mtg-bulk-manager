@@ -86,6 +86,7 @@ class Card(Base):
     cmc: Mapped[Optional[float]] = mapped_column(Float)
     image_small: Mapped[Optional[str]] = mapped_column(Text)
     image_normal: Mapped[Optional[str]] = mapped_column(Text)
+    image_back: Mapped[Optional[str]] = mapped_column(Text)  # cara de atrás (solo cartas de dos caras)
     price_eur: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))
     price_eur_foil: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))
     price_usd: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))

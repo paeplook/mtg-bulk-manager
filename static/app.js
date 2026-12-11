@@ -37,18 +37,20 @@ function mtgApp() {
         tab: 'collection',
         view: 'grid',
         filtersOpen: false,
+        sets: { loading: false, list: [], key: null }, setQ: '', setSort: 'released',
         locOpen: {},
         deckForm: null,
         busy: false,
         stats: { unique_cards: 0, total_cards: 0, value_eur: 0 },
         locations: [],
-        f: { q: '', location_id: '', sort: 'name', colors: [], color_mode: 'any', rarity: [], type: '', finish: '' },
+        f: { q: '', location_id: '', set_code: '', sort: 'name', colors: [], color_mode: 'any', rarity: [], type: '', finish: '' },
         inv: { total: 0, page: 1, per_page: 60, results: [] },
         card: null,
         where: { total: 0, copies: [] },
         tr: { loading: false, data: null, error: '' },
         whereLoc: null, whereAll: false,
         showEs: false,
+        showBack: false,
         add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1 },
         newLoc: { name: '', kind: 'box', parent_id: '' },
         decks: [], deck: null, bulkDecks: { files: [], source: 'add', running: false, done: 0, results: [] }, deckView: 'list', deckHover: null, newDeck: { name: '', decklist: '', location_id: '', add: true }, pullFrom: '',
@@ -104,6 +106,36 @@ function mtgApp() {
         artCrop(url) { return url ? url.replace('/normal/', '/art_crop/').replace('/large/', '/art_crop/') : ''; },
         addPrint() { return this.add.prints.find(p => p.id === this.add.card_id); },
 
+        // ---------- Colección por edición ----------
+        setView(v) {
+            this.view = v;
+            if (v === 'sets') this.loadSets();
+        },
+        async loadSets() {
+            const key = this.f.location_id || '';
+            this.sets.loading = true;
+            await this.safe(async () => {
+                this.sets.list = await api('/sets' + (key ? '?location_id=' + key : ''));
+                this.sets.key = key;
+            });
+            this.sets.loading = false;
+        },
+        setPct(st) { return st.card_count ? Math.min(100, Math.round(st.unique * 100 / st.card_count)) : 0; },
+        setsFiltered() {
+            const q = this.setQ.trim().toLowerCase();
+            const list = this.sets.list.filter(st => !q || st.name.toLowerCase().includes(q) || st.set_code.includes(q));
+            const by = {
+                released: (a, b) => (b.released || '').localeCompare(a.released || ''),
+                name: (a, b) => a.name.localeCompare(b.name),
+                progress: (a, b) => this.setPct(b) - this.setPct(a) || b.unique - a.unique,
+                unique: (a, b) => b.unique - a.unique,
+                value: (a, b) => b.value_eur - a.value_eur,
+            }[this.setSort];
+            return list.slice().sort(by);
+        },
+        setName(code) { return (this.sets.list.find(st => st.set_code === code) || {}).name || code.toUpperCase(); },
+        openSet(st) { this.f.set_code = st.set_code; this.view = 'grid'; this.f.sort = 'name'; this.search(1); },
+
         async loadLocations() { this.locations = await api('/locations'); },
         async loadStats() { this.stats = await api('/stats'); },
         async refresh() { await Promise.all([this.loadLocations(), this.loadStats(), this.search(this.inv.page)]); if (this.card) this.loadWhere(); },
@@ -116,11 +148,12 @@ function mtgApp() {
             if (this.f.rarity.length) p.set('rarity', this.f.rarity.join(','));
             if (this.f.type) p.set('type', this.f.type);
             if (this.f.finish) p.set('finish', this.f.finish);
+            if (this.f.set_code) p.set('set_code', this.f.set_code);
             await this.safe(async () => { this.inv = await api('/inventory?' + p); });
         },
 
         // ---------- Carta ----------
-        async openCard(card) { this.card = card; this.whereLoc = null; this.whereAll = false; this.loadTranslation(); await this.loadWhere(); },
+        async openCard(card) { this.card = card; this.showBack = false; this.whereLoc = null; this.whereAll = false; this.loadTranslation(); await this.loadWhere(); },
         // Resumen de "¿Dónde está?": copias por ubicación, de más a menos.
         whereSummary() {
             const by = {};
@@ -152,7 +185,7 @@ function mtgApp() {
         },
         async openCardByName(name) {
             const w = await api('/where?name=' + encodeURIComponent(name));
-            if (w.copies.length) { this.card = w.copies[0].card; this.where = w; this.whereLoc = null; this.whereAll = false; this.loadTranslation(); }
+            if (w.copies.length) { this.card = w.copies[0].card; this.showBack = false; this.where = w; this.whereLoc = null; this.whereAll = false; this.loadTranslation(); }
             else this.openAdd(name);
         },
         async loadTranslation() {
@@ -178,9 +211,15 @@ function mtgApp() {
         cardImage() {
             const c = this.card;
             if (!c) return '';
+            if (this.showBack) {
+                if (this.showEs && this.tr.data?.image_back_large) return this.tr.data.image_back_large;
+                if (c.image_back_large) return c.image_back_large;
+            }
             if (this.showEs && this.tr.data?.image_large) return this.tr.data.image_large;
             return c.image_large || c.image_normal || c.image_small || '';
         },
+        // Solo las cartas de dos caras (cada cara con su imagen) tienen cara de atrás.
+        hasBack() { return !!this.card?.image_back_large; },
         async loadWhere() { this.where = await api('/where?card_id=' + this.card.id); },
         async changeQty(c, delta) {
             await this.safe(() => api(`/inventory/${c.id}`, { method: 'PATCH', json: { quantity: c.quantity + delta } }));
@@ -272,6 +311,33 @@ function mtgApp() {
                 const cards = this.deck.cards.filter(c => (c.category || 'Other') === cat).sort(sortBy === 'cmc' ? byCmc : byName);
                 return { cat, label: this.deckGroupLabels[cat] || cat, cards, count: cards.reduce((n, c) => n + c.needed, 0) };
             }).filter(g => g.cards.length);
+        },
+        deckStats() {
+            const cards = (this.deck?.cards || []).filter(c => c.board !== 'side');
+            const n = cs => cs.reduce((t, c) => t + c.needed, 0);
+            const spells = cards.filter(c => c.category !== 'Land');
+            const curve = Array.from({ length: 8 }, (_, i) => ({ label: i === 7 ? '7+' : String(i), count: 0 }));
+            spells.forEach(c => { if (c.cmc != null) curve[Math.min(7, Math.floor(c.cmc))].count += c.needed; });
+            const curveMax = Math.max(1, ...curve.map(b => b.count));
+            const withCmc = spells.filter(c => c.cmc != null);
+            const avg = n(withCmc) ? withCmc.reduce((t, c) => t + c.cmc * c.needed, 0) / n(withCmc) : 0;
+            const names = { W: 'Blanco', U: 'Azul', B: 'Negro', R: 'Rojo', G: 'Verde', C: 'Incoloro' };
+            const pips = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+            spells.forEach(c => (c.mana_cost || '').replace(/\{([^}]+)\}/g, (_, sym) => {
+                const hit = sym.toUpperCase().split('/').filter(x => x in pips);
+                hit.forEach(x => { pips[x] += c.needed; });
+                return '';
+            }));
+            const colors = Object.keys(pips).filter(k => pips[k]).map(k => ({ key: k, label: names[k], count: pips[k] }));
+            const pipTotal = colors.reduce((t, x) => t + x.count, 0) || 1;
+            colors.forEach(x => { x.pct = Math.round(x.count * 100 / pipTotal); });
+            const order = this.deck?.categories || Object.keys(this.deckGroupLabels);
+            const types = order.filter(cat => cat !== 'Sideboard').map(cat => ({ label: this.deckGroupLabels[cat] || cat, count: n(cards.filter(c => (c.category || 'Other') === cat)) })).filter(t => t.count);
+            const typeMax = Math.max(1, ...types.map(t => t.count));
+            const top = [...cards].filter(c => c.price_eur).sort((a, b) => b.price_eur - a.price_eur).slice(0, 5);
+            return { total: n(cards), lands: n(cards.filter(c => c.category === 'Land')), spells: n(spells),
+                     avg: avg.toFixed(2), curve, curveMax, colors, types, typeMax, top,
+                     value: cards.reduce((t, c) => t + (c.price_eur || 0) * c.needed, 0) };
         },
         deckPreview() {
             if (this.deckHover) return this.deckHover;
