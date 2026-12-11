@@ -53,7 +53,7 @@ function mtgApp() {
         add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1, proxy: false },
         newLoc: { name: '', kind: 'box', parent_id: '' },
         decks: [], deck: null, bulkDecks: { files: [], source: 'add', running: false, done: 0, results: [] }, deckView: 'list', deckHover: null, deckRename: null, pullAsk: false, dissolve: { open: false, loc: null, plan: null, move_to: '', delete_decklist: false, busy: false }, newDeck: { name: '', decklist: '', location_id: '', add: true }, pullFrom: '',
-        importLoc: '', importMsg: '',
+        imp: { preview: null, mapping: {}, loc: '', useFolders: true, includeSide: true, mode: 'collection', deckName: '', deckAdd: false, pasteOpen: false, paste: '', busy: false, msg: '', result: null },
         events: [], lastEventId: 0, toasts: [],
 
         async init() {
@@ -476,19 +476,73 @@ function mtgApp() {
         },
 
         // ---------- Importar ----------
-        async importCsv() {
-            const file = this.$refs.csv.files[0];
-            if (!file || !this.importLoc) { this.importMsg = 'Elige un archivo y una ubicación.'; return; }
+        // Importador universal: primero vista previa de lo detectado, luego importar.
+        impFile() {
+            if (this.imp.pasteOpen) return this.imp.paste.trim() ? new File([this.imp.paste], 'lista.txt', { type: 'text/plain' }) : null;
+            return this.$refs.impFile?.files[0] || null;
+        },
+        impReset() {
+            Object.assign(this.imp, { preview: null, mapping: {}, msg: '', result: null });
+        },
+        async impPreview(mapping = null) {
+            const file = this.impFile();
+            if (!file) { this.imp.msg = this.imp.pasteOpen ? 'Pega una lista primero.' : 'Elige un archivo.'; return; }
             const fd = new FormData();
-            fd.append('file', file); fd.append('location_id', this.importLoc);
-            this.busy = true; this.importMsg = 'Importando... (las cartas nuevas se buscan en Scryfall, puede tardar un poco)';
+            fd.append('file', file);
+            if (mapping) fd.append('mapping', JSON.stringify(mapping));
+            this.imp.busy = true; this.imp.msg = 'Leyendo el archivo…'; this.imp.result = null;
             try {
-                const r = await api('/import/csv', { method: 'POST', body: fd });
-                this.importMsg = `Importadas ${r.copies} copias (${r.rows} filas).` + (r.skipped.length ? ` No reconocidas: ${r.skipped.slice(0, 10).join(', ')}` : '') + (r.pending_catalog ? ` ${r.pending_catalog} cartas sin datos de Scryfall todavía: se completarán solas.` : '');
-                this.$refs.csv.value = '';
+                const p = await api('/import/preview', { method: 'POST', body: fd });
+                this.imp.preview = p;
+                this.imp.mapping = Object.fromEntries(Object.entries(p.mapping).map(([k, v]) => [k, v === null ? '' : String(v)]));
+                this.imp.useFolders = p.folders.length > 0;
+                this.imp.includeSide = true;
+                this.imp.mode = p.kind === 'text' ? 'deck' : 'collection';
+                this.imp.deckName = (file.name || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+                if (this.imp.deckName === 'lista') this.imp.deckName = '';
+                if (!this.imp.loc && this.locations.length) this.imp.loc = String((this.locations.find(l => l.kind === 'bulk') || this.locations[0]).id);
+                this.imp.msg = '';
+            } catch (e) { this.imp.preview = null; this.imp.msg = e.message; }
+            this.imp.busy = false;
+        },
+        impRemap() {
+            const m = Object.fromEntries(Object.entries(this.imp.mapping).map(([k, v]) => [k, v === '' ? null : Number(v)]));
+            this.impPreview(m);
+        },
+        impHeader(field) {
+            const i = this.imp.preview?.mapping[field];
+            return i === null || i === undefined ? '' : this.imp.preview.headers[i];
+        },
+        async impRun() {
+            const p = this.imp.preview, file = this.impFile();
+            if (!p || !file) return;
+            this.imp.busy = true; this.imp.msg = 'Importando… (las cartas nuevas se buscan en Scryfall, puede tardar un poco)';
+            try {
+                if (p.kind === 'text' && this.imp.mode === 'deck') {
+                    if (!this.imp.deckName.trim()) throw new Error('Pon un nombre al mazo.');
+                    const r = await api('/decks', { method: 'POST', json: { name: this.imp.deckName.trim(), decklist: p.text, add_to_collection: this.imp.deckAdd } });
+                    this.imp.result = { title: `Mazo «${r.name}» creado con ${r.cards} cartas.`,
+                                        lines: r.collection ? [`${r.collection.added} copias añadidas a su ubicación.`] : [],
+                                        skipped: r.collection?.not_found || [] };
+                    this.loadDecks();
+                } else {
+                    const fd = new FormData();
+                    fd.append('file', file); fd.append('location_id', this.imp.loc);
+                    if (p.kind === 'csv') fd.append('mapping', JSON.stringify(Object.fromEntries(Object.entries(this.imp.mapping).map(([k, v]) => [k, v === '' ? null : Number(v)]))));
+                    fd.append('use_folders', p.folders.length && this.imp.useFolders ? 'true' : 'false');
+                    fd.append('include_side', this.imp.includeSide ? 'true' : 'false');
+                    const r = await api('/import/run', { method: 'POST', body: fd });
+                    this.imp.result = { title: `Importadas ${r.copies} copias (${r.rows} filas) desde ${r.source}.`,
+                                        lines: r.locations.map(l => `${l.copies} en ${l.location}`)
+                                            .concat(r.pending_catalog ? [`${r.pending_catalog} cartas sin datos de Scryfall todavía: se completan solas en unos minutos.`] : []),
+                                        skipped: r.skipped };
+                }
+                this.imp.preview = null; this.imp.msg = '';
+                if (this.$refs.impFile) this.$refs.impFile.value = '';
+                this.imp.paste = '';
                 this.refresh();
-            } catch (e) { this.importMsg = e.message; }
-            this.busy = false;
+            } catch (e) { this.imp.msg = e.message; }
+            this.imp.busy = false;
         },
 
         // ---------- Actividad (incluye lo escaneado desde el móvil) ----------
