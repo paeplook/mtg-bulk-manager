@@ -356,7 +356,7 @@
 <!-- ===================== MODAL CARTA ===================== -->
 <div class="modal-backdrop" x-show="card" @click.self="card = null" @keydown.escape.window="card = null">
     <div class="modal modal-card grid gap-6 items-start" :class="cardImage() && 'md:grid-cols-[minmax(0,400px)_1fr]'" x-show="card">
-        <div class="flex flex-col items-center gap-2" x-show="cardImage()">
+        <div class="flex flex-col items-center gap-2 md:sticky md:top-0" x-show="cardImage()">
             <img :src="cardImage()" class="rounded-2xl w-full max-w-[400px] shadow-2xl" :alt="card?.name">
             <div class="flex gap-1" x-show="tr.data?.image_large">
                 <button class="chip" :class="!showEs && 'chip-on'" @click="showEs = false">Inglés</button>
@@ -385,26 +385,38 @@
                     </div>
                 </template>
             </div>
-            <h4 class="text-xs font-bold text-amber-400 uppercase">¿Dónde está? (todas las ediciones)</h4>
-            <div class="space-y-2">
-                <template x-for="c in where.copies" :key="c.id">
-                    <div class="flex flex-wrap items-center gap-2 text-xs bg-zinc-900 rounded-lg p-2">
-                        <span class="font-mono text-amber-400" x-text="c.quantity + '×'"></span>
-                        <span class="text-zinc-100" x-text="c.location"></span>
-                        <span class="chip" x-text="c.card.set_code.toUpperCase() + ' #' + c.card.collector_number"></span>
-                        <span class="chip" x-show="c.finish !== 'nonfoil'" x-text="c.finish"></span>
-                        <span class="chip" x-text="condLabel(c.condition) + ' · ' + c.language.toUpperCase()"></span>
-                        <div class="ml-auto flex gap-1">
-                            <button class="btn-ghost !py-1" @click="changeQty(c, -1)">−</button>
-                            <button class="btn-ghost !py-1" @click="changeQty(c, 1)">+</button>
-                            <select class="field !w-36 !py-1" @change="moveCopy(c, $event.target.value); $event.target.value = ''">
+            <div class="flex items-baseline gap-2">
+                <h4 class="text-xs font-bold text-amber-400 uppercase">¿Dónde está?</h4>
+                <span class="text-xs text-zinc-500" x-text="where.total ? `${where.total} copias, todas las ediciones` : ''"></span>
+            </div>
+            <div class="flex flex-wrap gap-1" x-show="whereSummary().length > 1">
+                <button class="chip" :class="!whereLoc && 'chip-on'" @click="whereLoc = null; whereAll = false">Todas</button>
+                <template x-for="g in whereSummary()" :key="g.id">
+                    <button class="chip" :class="whereLoc === g.id && 'chip-on'" @click="whereLoc = g.id; whereAll = true" x-text="`${g.name} · ${g.qty}`"></button>
+                </template>
+            </div>
+            <div class="space-y-1">
+                <template x-for="c in whereRows()" :key="c.id">
+                    <div class="where-row" :class="c.card.id === card?.id && 'where-row-current'">
+                        <span class="font-mono text-amber-400 w-8 shrink-0" x-text="c.quantity + '×'"></span>
+                        <div class="where-info">
+                            <div class="text-zinc-100 truncate" :title="c.location" x-text="c.location"></div>
+                            <div class="text-[11px] text-zinc-500 truncate"
+                                 x-text="[c.card.set_code.toUpperCase() + ' #' + c.card.collector_number, c.finish !== 'nonfoil' ? c.finish : '', condLabel(c.condition), c.language.toUpperCase()].filter(Boolean).join(' · ')"></div>
+                        </div>
+                        <div class="where-actions">
+                            <button class="btn-ghost !px-2 !py-1" @click="changeQty(c, -1)" aria-label="Quitar una">−</button>
+                            <button class="btn-ghost !px-2 !py-1" @click="changeQty(c, 1)" aria-label="Añadir una">+</button>
+                            <select class="field !w-32 !py-1 !text-xs" @change="moveCopy(c, $event.target.value); $event.target.value = ''">
                                 <option value="">Mover a...</option>
                                 <template x-for="l in locationTree()" :key="l.id"><option :value="l.id" x-text="l.label"></option></template>
                             </select>
-                            <button class="btn-ghost btn-danger !py-1" @click="removeCopy(c)">Quitar</button>
+                            <button class="btn-ghost btn-danger !px-2 !py-1" @click="removeCopy(c)" title="Quitar de la colección" aria-label="Quitar">✕</button>
                         </div>
                     </div>
                 </template>
+                <button class="btn-ghost w-full" x-show="!whereAll && whereFiltered().length > 8" @click="whereAll = true"
+                        x-text="`Ver las ${whereFiltered().length} filas`"></button>
                 <p x-show="!where.copies.length" class="text-xs text-zinc-500">No tienes ninguna copia.</p>
             </div>
             <button class="btn-ghost" @click="openAdd(card.name)">+ Añadir copias de esta carta</button>
