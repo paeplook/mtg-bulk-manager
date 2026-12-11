@@ -52,7 +52,7 @@ function mtgApp() {
         where: { total: 0, copies: [] },
         tr: { loading: false, data: null, error: '' },
         legal: { loading: false, data: null, error: '' },
-        whereLoc: null, whereAll: false,
+        whereOpen: {}, whereMore: {},
         showBack: false,
         add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1, proxy: false },
         newLoc: { name: '', kind: 'box', parent_id: '' },
@@ -200,7 +200,7 @@ function mtgApp() {
         },
 
         // ---------- Carta ----------
-        async openCard(card) { this.card = card; this.showBack = false; this.whereLoc = null; this.whereAll = false; this.loadTranslation(); await this.loadWhere(); },
+        async openCard(card) { this.card = card; this.showBack = false; this.whereOpen = {}; this.whereMore = {}; this.loadTranslation(); await this.loadWhere(); },
         // Resumen de "¿Dónde está?": copias por ubicación, de más a menos.
         whereSummary() {
             const by = {};
@@ -220,19 +220,33 @@ function mtgApp() {
             if (deckQty) parts.push(`${deckQty} en ${deckCount} ${deckCount === 1 ? 'mazo' : 'mazos'}`);
             return `${this.where.total} copias: ` + parts.join(', ');
         },
-        whereFiltered() {
+        // Copias agrupadas por ubicación; el grupo con esta edición va primero.
+        whereGroups() {
+            const id = this.card?.id, by = {};
+            for (const c of this.where.copies) {
+                by[c.location_id] ??= { id: c.location_id, name: c.location, qty: 0, copies: [], current: false,
+                    kind: this.locations.find(l => l.id === c.location_id)?.kind };
+                const g = by[c.location_id];
+                g.qty += c.quantity; g.copies.push(c); if (c.card.id === id) g.current = true;
+            }
+            return Object.values(by).sort((a, b) => b.current - a.current || b.qty - a.qty || a.name.localeCompare(b.name));
+        },
+        whereIsOpen(g) {
+            if (g.id in this.whereOpen) return this.whereOpen[g.id];
+            // Por defecto: todo abierto si hay pocas filas; si no, solo el grupo con esta edición.
+            return this.where.copies.length <= 6 || g.current;
+        },
+        whereToggle(g) { this.whereOpen = { ...this.whereOpen, [g.id]: !this.whereIsOpen(g) }; },
+        whereGroupRows(g) {
             const id = this.card?.id;
-            return this.where.copies
-                .filter(c => !this.whereLoc || c.location_id === this.whereLoc)
-                .slice().sort((a, b) => (b.card.id === id) - (a.card.id === id) || a.location.localeCompare(b.location));
+            const rows = g.copies.slice().sort((a, b) => (b.card.id === id) - (a.card.id === id)
+                || a.card.set_code.localeCompare(b.card.set_code) || String(a.card.collector_number).localeCompare(String(b.card.collector_number), 'es', { numeric: true }));
+            return this.whereMore[g.id] ? rows : rows.slice(0, 8);
         },
-        whereRows() {
-            const rows = this.whereFiltered();
-            return this.whereAll ? rows : rows.slice(0, 8);
-        },
+        condShort(c) { return { mint: 'M', near_mint: 'NM', excellent: 'EX', good: 'GD', light_played: 'LP', played: 'PL', poor: 'PO' }[c] || c; },
         async openCardByName(name) {
             const w = await api('/where?name=' + encodeURIComponent(name));
-            if (w.copies.length) { this.card = w.copies[0].card; this.showBack = false; this.where = w; this.whereLoc = null; this.whereAll = false; this.loadTranslation(); }
+            if (w.copies.length) { this.card = w.copies[0].card; this.showBack = false; this.where = w; this.whereOpen = {}; this.whereMore = {}; this.loadTranslation(); }
             else this.openAdd(name);
         },
         // Legalidad por formato: se carga al abrir el desplegable (o al abrir la ficha si ya está guardada).

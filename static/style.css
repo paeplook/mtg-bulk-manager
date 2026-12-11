@@ -176,11 +176,21 @@ button:disabled, .btn-primary:disabled, .btn-ghost:disabled { opacity: .4; curso
 /* ==========================================================================
    ¿Dónde está? y mazos
    ========================================================================== */
-.where-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 0.875rem;
-    background: var(--surface-2); border: 1px solid transparent; border-radius: 8px; padding: 8px 10px; }
-.where-info { flex: 1 1 12rem; min-width: 0; }
+.where-list { border-top: 1px solid var(--line); }
+.where-group { border-bottom: 1px solid var(--line); }
+.where-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 2px; text-align: left; font-size: 0.875rem; }
+.where-head:hover .where-name { text-decoration: underline; text-underline-offset: 3px; }
+.where-chev { color: var(--text-3); transform: rotate(-90deg); transition: transform .15s var(--ease); flex: none; }
+.where-group.open .where-chev { transform: none; }
+.where-name { color: var(--text); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.where-kind { font-size: 11px; color: var(--text-3); flex: none; }
+.where-qty { margin-left: auto; font-size: 13px; color: var(--text-2); flex: none; padding-left: 8px; }
+.where-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; padding: 4px 2px 4px 26px; }
+.where-row + .where-row { border-top: 1px dashed var(--line); }
+.where-info { flex: 1 1 9rem; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .where-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.where-row-current { border-color: rgba(245, 165, 36, .35); }
+.where-row-current .where-info { color: var(--text); font-weight: 600; }
+.where-more { display: block; width: 100%; padding: 6px 0 8px 26px; text-align: left; font-size: 13px; color: var(--text-3); text-decoration: underline; text-underline-offset: 3px; }
 .deck-columns { columns: 1; column-gap: 24px; }
 @media (min-width: 900px) { .deck-columns { columns: 2; } }
 @media (min-width: 1400px) { .deck-columns { columns: 3; } }
