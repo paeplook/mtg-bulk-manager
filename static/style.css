@@ -70,7 +70,7 @@ body {
 .nav-tab-on .icon { color: var(--accent); }
 
 /* Barra de pestañas inferior en el móvil */
-.bottom-nav { position: fixed; inset: auto 0 0 0; z-index: 40; display: grid; grid-template-columns: repeat(5, 1fr);
+.bottom-nav { position: fixed; inset: auto 0 0 0; z-index: 40; display: grid; grid-template-columns: repeat(6, 1fr);
     background: rgba(15, 15, 18, 0.94); border-top: 1px solid var(--line); backdrop-filter: blur(12px);
     padding-bottom: env(safe-area-inset-bottom); }
 .bottom-nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 6px;
@@ -284,3 +284,37 @@ button:disabled, .btn-primary:disabled, .btn-ghost:disabled { opacity: .4; curso
 .legal-not_legal .legal-dot, .legal-banned .legal-dot { background: var(--danger); }
 .legal-restricted .legal-dot { background: var(--text-3); }
 .legal-not_legal, .legal-banned { color: var(--text-3); }
+
+/* Inicio: tres accesos grandes */
+.home { display: grid; gap: 22px; padding-top: 8px; }
+.home-head p { margin-top: 4px; }
+.home-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.home-tile { display: flex; flex-direction: column; text-align: left; background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius-lg); overflow: hidden; transition: border-color .2s var(--ease), transform .2s var(--ease); }
+.home-tile:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+.home-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.home-art { aspect-ratio: 16 / 9; background: var(--surface-3); display: flex; overflow: hidden; }
+.home-art img { width: 100%; height: 100%; object-fit: cover; flex: 1 1 0; min-width: 0; }
+.home-art-split img + img { border-left: 2px solid var(--surface); }
+.home-art-app { align-items: center; justify-content: center; }
+.home-art-app img { flex: none; width: 96px; height: 96px; border-radius: 22px; object-fit: contain; }
+.home-body { padding: 16px 18px 18px; display: grid; gap: 6px; align-content: start; flex: 1; }
+.home-body .icon { color: var(--accent); }
+.home-body h2 { font-size: 1.35rem; font-weight: 600; line-height: 1.2; }
+.home-body p { font-size: 14px; }
+.home-meta { font-size: 13px; color: var(--text-3); margin-top: 4px; }
+@media (max-width: 640px) {
+    .home-tile { flex-direction: row; }
+    .home-art { aspect-ratio: auto; width: 34%; flex: none; }
+    .home-body { padding: 12px 14px; }
+    .home-body .icon { display: none; }
+}
+
+/* Aplicaciones */
+.app-card { display: flex; gap: 18px; align-items: flex-start; }
+.app-icon { width: 88px; height: 88px; border-radius: 20px; flex: none; border: 1px solid var(--line); }
+.app-ok { display: inline-flex; align-items: center; font-size: 14px; color: var(--ok); padding: 0 4px; }
+.qr { width: 180px; padding: 8px; background: #fff; border-radius: 8px; border: 1px solid var(--line); }
+.qr svg { width: 100%; height: auto; display: block; }
+.steps { list-style: decimal; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; color: var(--text-2); }
+.steps b { color: var(--text); font-weight: 600; }

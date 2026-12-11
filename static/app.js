@@ -15,6 +15,7 @@ async function api(path, opts = {}) {
 function mtgApp() {
     return {
         tabs: [
+            { id: 'home', label: 'Inicio', icon: 'home' },
             { id: 'collection', label: 'Colección', icon: 'grid' },
             { id: 'locations', label: 'Ubicaciones', icon: 'box' },
             { id: 'decks', label: 'Mazos', icon: 'layers' },
@@ -34,7 +35,9 @@ function mtgApp() {
             { id: 'good', label: 'Good' }, { id: 'light_played', label: 'Light Played' }, { id: 'played', label: 'Played' },
             { id: 'poor', label: 'Poor' },
         ],
-        tab: 'collection',
+        tab: 'home',
+        // Instalar el escáner como app (Android/Chrome lanza beforeinstallprompt; iPhone se instala desde Safari).
+        installEvt: null, installed: false, scanUrl: location.origin + '/scan',
         view: 'grid',
         filtersOpen: false,
         sets: { loading: false, list: [], key: null }, setQ: '', setSort: 'released',
@@ -59,11 +62,49 @@ function mtgApp() {
 
         async init() {
             const hash = location.hash.slice(1);
-            if (this.tabs.some(t => t.id === hash)) this.tab = hash;
+            if (this.tabs.some(t => t.id === hash) || hash === 'apps') this.tab = hash;
+            window.addEventListener('hashchange', () => {
+                const h = location.hash.slice(1) || 'home';
+                if (h !== this.tab && (this.tabs.some(t => t.id === h) || h === 'apps')) this.tab = h;
+            });
+            this.setupInstall();
             await Promise.all([this.loadLocations(), this.loadStats(), this.search(1), this.loadDecks(), this.loadEvents(true)]);
             setInterval(() => this.loadEvents(false), 5000);
         },
-        go(id) { this.tab = id; location.hash = id; if (id === 'collection') this.search(this.inv.page); },
+        go(id) { this.tab = id; location.hash = id; window.scrollTo(0, 0); if (id === 'collection') this.search(this.inv.page); },
+        // ---------- Inicio y Aplicaciones ----------
+        get platform() {
+            const ua = navigator.userAgent;
+            if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+            return /Android/.test(ua) ? 'android' : 'desktop';
+        },
+        setupInstall() {
+            this.installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+            if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+            window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installEvt = e; });
+            window.addEventListener('appinstalled', () => { this.installEvt = null; this.installed = true; this.toast('Escáner instalado en este dispositivo'); });
+        },
+        async installApp() {
+            if (!this.installEvt) return;
+            this.installEvt.prompt();
+            const { outcome } = await this.installEvt.userChoice;
+            this.installEvt = null;
+            if (outcome === 'accepted') this.installed = true;
+        },
+        qrSvg(text) {
+            if (typeof qrcode !== 'function') return '';
+            const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+            return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+        },
+        copyScanUrl() { navigator.clipboard?.writeText(this.scanUrl).then(() => this.toast('Enlace copiado')); },
+        homeArts() {
+            const seen = new Set();
+            return this.decks.map(d => d.image).filter(u => u && !seen.has(u) && seen.add(u)).slice(0, 3).map(u => this.artCrop(u));
+        },
+        homeCollectionArt() {
+            const r = this.inv.results.find(x => x.card.image_normal);
+            return r ? this.artCrop(r.card.image_normal) : '';
+        },
         eur(v) { return v == null ? '—' : Number(v).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' }); },
         toggle(arr, v) { const i = arr.indexOf(v); i >= 0 ? arr.splice(i, 1) : arr.push(v); },
         toast(text) { const id = Date.now() + Math.random(); this.toasts.push({ id, text }); setTimeout(() => this.toasts = this.toasts.filter(t => t.id !== id), 4000); },
