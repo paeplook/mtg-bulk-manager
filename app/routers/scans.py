@@ -7,10 +7,11 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import User
+from ..models import Card, InventoryEvent, InventoryItem, Location, User
 from ..security import RateLimiter, get_current_user
 from ..services import catalog, recognize
 from ..services import inventory as inv
@@ -80,4 +81,60 @@ async def recognize_card(image: UploadFile = File(...), lang: Optional[str] = Fo
         raise HTTPException(status_code=400, detail=f"No se pudo leer la imagen: {exc}")
     from .inventory import card_out
     return {"card": card_out(result.card) if result.card else None, "method": result.method,
-            "exact_print": result.exact_print, "raw": {"info": result.raw_info, "title": result.raw_title}}
+            "exact_print": result.exact_print, "owned": owned_summary(db, user.id, result.card),
+            "raw": {"info": result.raw_info, "title": result.raw_title}}
+
+
+def owned_summary(db: Session, user_id: int, card: Optional[Card]) -> list[dict]:
+    """Copias que ya tienes de esa carta (cualquier edición), sumadas por ubicación."""
+    if card is None:
+        return []
+    cond = Card.oracle_id == card.oracle_id if card.oracle_id else Card.id == card.id
+    rows = db.execute(
+        select(Location.id, Location.name, InventoryItem.quantity)
+        .join(Card, Card.id == InventoryItem.card_id)
+        .join(Location, Location.id == InventoryItem.location_id)
+        .where(InventoryItem.user_id == user_id, cond)
+    ).all()
+    out: dict[int, dict] = {}
+    for lid, name, qty in rows:
+        out.setdefault(lid, {"location_id": lid, "location": name, "quantity": 0})["quantity"] += qty
+    return sorted(out.values(), key=lambda r: -r["quantity"])
+
+
+@router.get("/owned")
+def owned(card_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    card = db.get(Card, card_id)
+    if card is None:
+        raise HTTPException(status_code=404, detail="Carta no encontrada.")
+    return {"owned": owned_summary(db, user.id, card)}
+
+
+class UndoIn(BaseModel):
+    client_event_id: str = Field(..., min_length=8, max_length=64)
+
+
+@router.post("/undo")
+def undo(data: UndoIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Deshace una carta escaneada que ya se había guardado (quita las copias que añadió)."""
+    undo_id = ("u:" + data.client_event_id)[:64]
+    if inv.already_recorded(db, user.id, undo_id):
+        return {"status": "already_undone"}
+    ev = db.scalar(select(InventoryEvent).where(InventoryEvent.user_id == user.id,
+                                                InventoryEvent.client_event_id == data.client_event_id,
+                                                InventoryEvent.action == "add"))
+    if ev is None or ev.to_location_id is None:
+        raise HTTPException(status_code=404, detail="Ese escaneo no está guardado.")
+    item = db.scalar(select(InventoryItem).where(
+        InventoryItem.user_id == user.id, InventoryItem.card_id == ev.card_id, InventoryItem.finish == ev.finish,
+        InventoryItem.condition == ev.condition, InventoryItem.language == ev.language,
+        InventoryItem.location_id == ev.to_location_id, InventoryItem.proxy.is_(False)).with_for_update())
+    if item is None:
+        raise HTTPException(status_code=409, detail="Esas copias ya no están en esa ubicación.")
+    inv.remove(db, user.id, item, min(ev.quantity, item.quantity), source="mobile")
+    # El evento de baja lleva su propio id para que el mismo deshacer no se aplique dos veces.
+    last = db.scalar(select(InventoryEvent).where(InventoryEvent.user_id == user.id, InventoryEvent.action == "remove")
+                     .order_by(InventoryEvent.id.desc()).limit(1))
+    last.client_event_id = undo_id
+    inv.safe_commit(db)
+    return {"status": "ok"}

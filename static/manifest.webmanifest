@@ -1,16 +1,20 @@
 {
-  "name": "MTG Collection Suite",
-  "short_name": "MTG Suite",
-  "description": "Tu colección de cartas: escanea y organiza por ubicación.",
+  "id": "/scan",
+  "name": "Colección MTG · Escáner",
+  "short_name": "Escáner MTG",
+  "description": "Escanea tus cartas y elige dónde guardarlas.",
   "start_url": "/scan",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#09090b",
-  "theme_color": "#111115",
+  "background_color": "#f2eee4",
+  "theme_color": "#f2eee4",
   "lang": "es",
   "icons": [
     { "src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Colección", "url": "/", "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }
