@@ -1,7 +1,7 @@
 // Service worker: guarda la interfaz para que el escáner abra rápido y sin conexión.
 // Las llamadas a la API nunca se cachean (la cola de escaneos se guarda en el propio móvil).
-const CACHE = 'mtg-shell-v3';
-const SHELL = ['/scan', '/static/scan.js', '/static/tailwind.css', '/static/style.css',
+const CACHE = 'mtg-shell-v4';
+const SHELL = ['/scan', '/static/scan.js', '/static/scan.css', '/static/tailwind.css', '/static/style.css',
                '/static/themes/catalogo.css', '/static/themes/taller.css', '/static/themes/_fonts.css',
                '/static/vendor/alpine.min.js', '/static/icons/icon-192.png'];
 
