@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import and_, case, func, or_, select
-from sqlalchemy.dialects.postgresql import array
+from sqlalchemy import String, cast
+from sqlalchemy.dialects.postgresql import ARRAY, array
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -49,6 +50,12 @@ def _descendants(db: Session, user_id: int, location_id: int) -> list[int]:
     return out
 
 
+
+def _letters(values: list[str]):
+    """Array de letras de color con el mismo tipo que la columna (varchar(1)[])."""
+    return cast(array(values), ARRAY(String(1)))
+
+
 @router.get("/inventory")
 def search_inventory(
     q: Optional[str] = None,
@@ -77,11 +84,11 @@ def search_inventory(
         chosen = [c.strip().upper() for c in colors.split(",") if c.strip()]
         letters = [c for c in chosen if c in "WUBRG"]
         if color_mode == "identity":
-            conds.append(Card.color_identity.contained_by(array(letters or [""])))
+            conds.append(Card.color_identity.contained_by(_letters(letters or [""])))
         else:
             parts = []
             if letters:
-                parts.append(Card.colors.overlap(array(letters)))
+                parts.append(Card.colors.overlap(_letters(letters)))
             if "C" in chosen:
                 parts.append(func.coalesce(func.cardinality(Card.colors), 0) == 0)
             if parts:

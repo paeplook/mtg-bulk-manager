@@ -280,7 +280,7 @@
         <div class="space-y-3 min-w-0">
             <div>
                 <h3 class="text-lg font-bold text-white" x-text="card?.name"></h3>
-                <p class="text-xs text-zinc-400" x-text="card ? `${card.type_line || ''} · ${card.set_name || card.set_code.toUpperCase()} #${card.collector_number}` : ''"></p>
+                <p class="text-xs text-zinc-400" x-text="card ? [card.type_line, `${card.set_name || card.set_code.toUpperCase()} #${card.collector_number}`].filter(Boolean).join(' · ') : ''"></p>
                 <p class="text-xs text-zinc-400" x-text="card ? `Precio: ${eur(card.price_eur)} · foil ${eur(card.price_eur_foil)}` : ''"></p>
             </div>
             <h4 class="text-xs font-bold text-amber-400 uppercase">¿Dónde está? (todas las ediciones)</h4>
