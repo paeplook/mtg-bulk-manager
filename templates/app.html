@@ -7,11 +7,12 @@
     <link href="/static/tailwind.css" rel="stylesheet" />
     <link href="/static/vendor/mana/css/mana.min.css" rel="stylesheet" />
     <link href="/static/style.css" rel="stylesheet" />
-    <link id="tema-css" href="/static/themes/catalogo.css" rel="stylesheet" />
-    <script>/* Estilo elegido en el menú de la cuenta (catalogo o taller) */
-        (function () { var t = localStorage.getItem('tema'); if (t === 'taller') document.getElementById('tema-css').href = '/static/themes/taller.css'; })();</script>
+    {% set tema = user.theme if user.theme in ('catalogo', 'taller') else 'catalogo' %}
+    <link id="tema-css" href="/static/themes/{{ tema }}.css" rel="stylesheet" />
+    <script>/* El estilo se guarda en la cuenta; se copia aquí para que el login lo use también. */
+        localStorage.setItem('tema', '{{ tema }}'); document.documentElement.dataset.tema = '{{ tema }}';</script>
     <link rel="manifest" href="/manifest.webmanifest">
-    <meta name="theme-color" content="#0b0b0d">
+    <meta name="theme-color" content="{{ '#111110' if user.theme == 'taller' else '#f2eee4' }}">
     <script defer src="/static/app.js"></script>
     <script defer src="/static/vendor/alpine.min.js"></script>
 </head>
@@ -43,15 +44,16 @@
             <button class="btn-primary" @click="openAdd()">
                 <svg class="icon"><use href="#i-plus"/></svg><span class="hidden sm:inline">Añadir</span>
             </button>
+            <button class="btn-icon" @click="setTema(tema === 'taller' ? 'catalogo' : 'taller')"
+                    :title="tema === 'taller' ? 'Cambiar a estilo claro' : 'Cambiar a estilo oscuro'"
+                    :aria-label="tema === 'taller' ? 'Cambiar a estilo claro' : 'Cambiar a estilo oscuro'">
+                <svg class="icon"><use :href="tema === 'taller' ? '#i-sun' : '#i-moon'"/></svg>
+            </button>
             <details class="menu" @click.outside="$el.open = false">
                 <summary class="btn-icon" aria-label="Cuenta"><svg class="icon"><use href="#i-user"/></svg></summary>
                 <div class="menu-pop">
                     <div class="px-2.5 py-2 text-[13px] faint">Conectado como <span class="text-zinc-100">{{ user.username }}</span></div>
                     <div class="px-2.5 pb-2 text-[13px] faint num xl:hidden" x-text="`${stats.total_cards} cartas · ${eur(stats.value_eur)}`"></div>
-                    <div class="px-2.5 pt-1 pb-1 label">Estilo</div>
-                    <button class="menu-item" @click="setTema('catalogo')"><span class="w-4 text-center" x-text="tema === 'catalogo' ? '•' : ''"></span>Catálogo (claro)</button>
-                    <button class="menu-item" @click="setTema('taller')"><span class="w-4 text-center" x-text="tema === 'taller' ? '•' : ''"></span>Taller (oscuro)</button>
-                    <div class="my-1 border-t border-white/5"></div>
                     <button class="menu-item" @click="logout()"><svg class="icon"><use href="#i-logout"/></svg>Cerrar sesión</button>
                 </div>
             </details>

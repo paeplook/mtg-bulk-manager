@@ -371,12 +371,15 @@ function mtgApp() {
             return `${q} añadida a ${e.to || '?'}`;
         },
 
-        // Estilo visual: se guarda en este navegador.
-        tema: localStorage.getItem('tema') === 'taller' ? 'taller' : 'catalogo',
-        setTema(t) {
+        // Estilo visual (catalogo = claro, taller = oscuro): se guarda en la cuenta del usuario.
+        tema: document.documentElement.dataset.tema === 'taller' ? 'taller' : 'catalogo',
+        async setTema(t) {
             this.tema = t;
             localStorage.setItem('tema', t);
+            document.documentElement.dataset.tema = t;
             document.getElementById('tema-css').href = `/static/themes/${t}.css`;
+            document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'taller' ? '#111110' : '#f2eee4');
+            await this.safe(() => api('/auth/me', { method: 'PATCH', json: { theme: t } }));
         },
 
         async logout() { await api('/auth/logout', { method: 'POST' }); location.href = '/login'; },

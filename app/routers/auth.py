@@ -35,8 +35,15 @@ def _set_cookie(response: Response, token: str) -> None:
                         max_age=config.SESSION_DAYS * 86400, path="/")
 
 
+THEMES = ("catalogo", "taller")
+
+
+class PrefsIn(BaseModel):
+    theme: str
+
+
 def _user_out(user: User) -> dict:
-    return {"id": user.id, "email": user.email, "username": user.username}
+    return {"id": user.id, "email": user.email, "username": user.username, "theme": user.theme}
 
 
 @router.post("/register")
@@ -93,6 +100,16 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db),
 
 @router.get("/me")
 def me(user: User = Depends(get_current_user)):
+    return _user_out(user)
+
+
+@router.patch("/me")
+def update_me(data: PrefsIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Preferencias de la cuenta. De momento, el estilo visual."""
+    if data.theme not in THEMES:
+        raise HTTPException(status_code=422, detail="Estilo no válido.")
+    user.theme = data.theme
+    db.commit()
     return _user_out(user)
 
 
