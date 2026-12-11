@@ -53,7 +53,6 @@ body { font-family: "Plex Sans", system-ui, sans-serif; background: var(--bg); c
 .modal { border-color: var(--line-strong); box-shadow: 0 30px 60px -20px rgba(60,40,20,.35); }
 .menu-pop { background: var(--surface); border-color: var(--line-strong); box-shadow: 0 10px 30px -10px rgba(60,40,20,.3); }
 .menu-item:hover { background: var(--surface-2); }
-.where-row { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
 .where-row-current { box-shadow: inset 2px 0 0 var(--accent); }
 .deck-row:hover, .deck-row:focus { background: var(--surface-2); }
 .status-free { color: #a8741a; }

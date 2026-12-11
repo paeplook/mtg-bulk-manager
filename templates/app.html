@@ -791,43 +791,43 @@
                     </template>
                 </div>
             </details>
-            <div class="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                    <h4 class="h-section">¿Dónde está?</h4>
-                    <p class="text-[13px] faint num" x-text="whereText()"></p>
-                </div>
-                <select class="field !w-56 !h-8 !text-[13px]" x-show="whereSummary().length > 1" aria-label="Filtrar por ubicación"
-                        @change="whereLoc = $event.target.value ? Number($event.target.value) : null; whereAll = !!whereLoc">
-                    <option value="" :selected="!whereLoc" x-text="`Todas las ubicaciones (${where.total})`"></option>
-                    <template x-for="g in whereSummary()" :key="g.id">
-                        <option :value="g.id" :selected="whereLoc === g.id" x-text="`${g.name} (${g.qty})`"></option>
-                    </template>
-                </select>
+            <div>
+                <h4 class="h-section">¿Dónde está?</h4>
+                <p class="text-[13px] faint num" x-text="whereText()"></p>
             </div>
-            <div class="space-y-1">
-                <template x-for="c in whereRows()" :key="c.id">
-                    <div class="where-row" :class="c.card.id === card?.id && 'where-row-current'">
-                        <span class="num font-medium text-zinc-50 w-8 shrink-0" x-text="c.quantity + '×'"></span>
-                        <div class="where-info">
-                            <div class="text-zinc-100 truncate" :title="c.location" x-text="c.location"></div>
-                            <div class="text-xs faint truncate"
-                                 x-text="[c.card.set_code.toUpperCase() + ' #' + c.card.collector_number, c.proxy ? 'Proxy' : '', c.finish !== 'nonfoil' ? c.finish : '', condLabel(c.condition), c.language.toUpperCase()].filter(Boolean).join(' · ')"></div>
-                        </div>
-                        <div class="where-actions">
-                            <button class="btn-icon btn-sm" @click="changeQty(c, -1)" aria-label="Quitar una" title="Quitar una"><svg class="icon"><use href="#i-minus"/></svg></button>
-                            <button class="btn-icon btn-sm" @click="changeQty(c, 1)" aria-label="Añadir una" title="Añadir una"><svg class="icon"><use href="#i-plus"/></svg></button>
-                            <button class="chip !h-7 !text-xs" :class="c.proxy && 'chip-on'" @click="toggleProxy(c)"
-                                    :title="c.proxy ? 'Es una proxy: no suma al valor. Pulsa para marcarla como original.' : 'Marcar como proxy (no suma al valor de la colección)'">Proxy</button>
-                            <select class="field !w-32 !h-7 !text-xs" aria-label="Mover a otra ubicación" @change="moveCopy(c, $event.target.value); $event.target.value = ''">
-                                <option value="">Mover a…</option>
-                                <template x-for="l in locationTree()" :key="l.id"><option :value="l.id" x-text="l.label"></option></template>
-                            </select>
-                            <button class="btn-icon btn-sm btn-danger" @click="removeCopy(c)" title="Quitar de la colección" aria-label="Quitar de la colección"><svg class="icon"><use href="#i-trash"/></svg></button>
+            <div class="where-list">
+                <template x-for="g in whereGroups()" :key="g.id">
+                    <div class="where-group" :class="whereIsOpen(g) && 'open'">
+                        <button class="where-head" @click="whereToggle(g)" :aria-expanded="whereIsOpen(g)">
+                            <svg class="icon where-chev"><use href="#i-chevron"/></svg>
+                            <span class="where-name" x-text="g.name" :title="g.name"></span>
+                            <span class="where-kind" x-text="kindLabel(g.kind)"></span>
+                            <span class="where-qty num" x-text="g.qty + (g.qty === 1 ? ' copia' : ' copias')"></span>
+                        </button>
+                        <div x-show="whereIsOpen(g)">
+                            <template x-for="c in whereGroupRows(g)" :key="c.id">
+                                <div class="where-row" :class="c.card.id === card?.id && 'where-row-current'">
+                                    <span class="num font-medium text-zinc-50 w-7 shrink-0" x-text="c.quantity + '×'"></span>
+                                    <div class="where-info" :title="c.card.id === card?.id ? 'Esta edición' : ''"
+                                         x-text="[c.card.set_code.toUpperCase() + ' #' + c.card.collector_number, c.proxy ? 'Proxy' : '', c.finish !== 'nonfoil' ? c.finish : '', condShort(c.condition), c.language.toUpperCase()].filter(Boolean).join(' · ')"></div>
+                                    <div class="where-actions">
+                                        <button class="btn-icon btn-sm" @click="changeQty(c, -1)" aria-label="Quitar una" title="Quitar una"><svg class="icon"><use href="#i-minus"/></svg></button>
+                                        <button class="btn-icon btn-sm" @click="changeQty(c, 1)" aria-label="Añadir una" title="Añadir una"><svg class="icon"><use href="#i-plus"/></svg></button>
+                                        <button class="chip !h-7 !text-xs !px-2" :class="c.proxy && 'chip-on'" @click="toggleProxy(c)"
+                                                :title="c.proxy ? 'Es una proxy: no suma al valor. Pulsa para marcarla como original.' : 'Marcar como proxy (no suma al valor de la colección)'">Proxy</button>
+                                        <select class="field !w-[5.5rem] !h-7 !text-xs !px-2" aria-label="Mover a otra ubicación" title="Mover a otra ubicación" @change="moveCopy(c, $event.target.value); $event.target.value = ''">
+                                            <option value="">Mover…</option>
+                                            <template x-for="l in locationTree()" :key="l.id"><option :value="l.id" x-text="l.label"></option></template>
+                                        </select>
+                                        <button class="btn-icon btn-sm btn-danger" @click="removeCopy(c)" title="Quitar de la colección" aria-label="Quitar de la colección"><svg class="icon"><use href="#i-trash"/></svg></button>
+                                    </div>
+                                </div>
+                            </template>
+                            <button class="where-more" x-show="g.copies.length > 8 && !whereMore[g.id]" @click="whereMore[g.id] = true"
+                                    x-text="`Ver las ${g.copies.length} filas`"></button>
                         </div>
                     </div>
                 </template>
-                <button class="btn-ghost w-full" x-show="!whereAll && whereFiltered().length > 8" @click="whereAll = true"
-                        x-text="`Ver las ${whereFiltered().length} filas`"></button>
                 <p x-show="!where.copies.length" class="text-[13px] faint">No tienes ninguna copia.</p>
             </div>
             <button class="btn-ghost" @click="openAdd(card.name)"><svg class="icon"><use href="#i-plus"/></svg>Añadir copias</button>
