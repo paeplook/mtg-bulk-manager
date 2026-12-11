@@ -12,6 +12,7 @@ from datetime import date, datetime, timezone
 from typing import Optional
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -129,6 +130,8 @@ class InventoryItem(Base):
     condition: Mapped[str] = mapped_column(String(20), default="near_mint")
     language: Mapped[str] = mapped_column(String(5), default="en")
     quantity: Mapped[int] = mapped_column(Integer)
+    # Proxy: copia que no es original. Cuenta como carta física, pero su precio no suma al valor.
+    proxy: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     purchase_price: Mapped[Optional[float]] = mapped_column(Numeric(10, 2))
     purchase_currency: Mapped[Optional[str]] = mapped_column(String(3))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -139,7 +142,7 @@ class InventoryItem(Base):
 
     __table_args__ = (
         UniqueConstraint(
-            "user_id", "card_id", "finish", "condition", "language", "location_id", name="uq_inventory_slot"
+            "user_id", "card_id", "finish", "condition", "language", "proxy", "location_id", name="uq_inventory_slot"
         ),
         CheckConstraint("quantity > 0", name="ck_inventory_quantity"),
         CheckConstraint("finish in ('nonfoil','foil','etched')", name="ck_inventory_finish"),

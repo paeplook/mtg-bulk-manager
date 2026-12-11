@@ -1,67 +1,72 @@
-/* Estilo B: "Taller". Oscuro plano y denso, tipografía mono, sin redondeos: una herramienta de trabajo. */
+/* Estilo oscuro: exactamente el mismo diseño que "Catálogo" (mismas medidas, letras y bordes); solo cambian los colores. */
 @import url(_fonts.css);
 :root {
-    --bg: #111110; --surface: #171716; --surface-2: #1e1e1c; --surface-3: #282826;
-    --line: #2a2a27; --line-strong: #3a3a36;
-    --text: #e8e4d8; --text-2: #a29e92; --text-3: #6f6c63;
-    --accent: #e8e4d8; --accent-hover: #ffffff; --accent-soft: rgba(232,228,216,.08);
-    --danger: #d4583f; --ok: #79b065; --bg-modal: #171716;
-    --radius-lg: 0; --radius-md: 0; --radius-sm: 0;
+    --bg: #15130f; --surface: #1c1915; --surface-2: #26221c; --surface-3: #312c25;
+    --line: #35302a; --line-strong: #4a4439;
+    --text: #ece6d8; --text-2: #b3aa99; --text-3: #81796b;
+    --accent: #d06a5a; --accent-hover: #df7d6d; --accent-soft: rgba(208,106,90,.12);
+    --danger: #e07a68; --ok: #7fb38a; --bg-modal: #1c1915;
+    --radius-lg: 3px; --radius-md: 3px; --radius-sm: 2px;
 }
-body { font-family: "Plex Sans", system-ui, sans-serif; background: var(--bg); }
-.num, .label, .faint.num, .nav-tab, .chip, .btn-primary, .btn-ghost, .tag, .qty-badge, .table th, .bottom-nav button, .mono {
-    font-family: "Plex Mono", ui-monospace, monospace; }
-.nav-tab, .chip, .btn-primary, .btn-ghost, .tag, .table th, .bottom-nav button, .label {
-    text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; }
-.h-page { font-size: 1.6rem; font-weight: 600; letter-spacing: -.02em; }
-.h-section { font-weight: 600; }
-.text-zinc-50, .text-zinc-100 { color: var(--text) !important; }
+body { font-family: "Plex Sans", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+.h-page, .h-section, h1, h2, h3, .card-tile .text-\[13px\], .deck-cover-name, .serif { font-family: "Source Serif", Georgia, serif; }
+.h-page { font-size: 2rem; font-weight: 600; letter-spacing: -0.015em; }
+.h-section { font-size: 1.1rem; font-weight: 600; }
+.label { font-variant: small-caps; text-transform: lowercase !important; letter-spacing: .08em; font-size: .85rem; color: var(--text-2); }
+/* Colores de Tailwind pensados para fondo oscuro */
+.text-zinc-50, .text-zinc-100, .text-zinc-200, .text-white { color: var(--text) !important; }
+.text-zinc-300 { color: var(--text-2) !important; }
 .text-red-400 { color: var(--danger) !important; }
 .text-amber-400 { color: #d9a441 !important; }
-.\!bg-white\/\[\.06\] { box-shadow: inset 2px 0 0 var(--text); background: var(--surface-2) !important; border-radius: 0 !important; }
-.rounded-lg, .rounded-xl, .rounded-md { border-radius: 0 !important; }
-:focus-visible { outline-color: var(--text); border-radius: 0; }
+.bg-white\/\[\.02\] { background: transparent !important; }
+.border-white\/5, .divide-white\/5 > * + * { border-color: var(--line) !important; }
+.hover\:bg-white\/\[\.03\]:hover { background: var(--surface-2) !important; }
+.\!bg-white\/\[\.06\] { background: var(--surface-2) !important; box-shadow: inset 2px 0 0 var(--accent); }
+.bg-black\/80 { background: rgba(28,25,21,.94) !important; color: var(--text) !important; }
+:focus-visible { outline-color: var(--accent); }
 
-.app-header { background: var(--bg); backdrop-filter: none; border-bottom: 1px solid var(--line-strong); }
-.logo-mark { border-radius: 0; background: var(--text); color: var(--bg); border: 0; font-family: "Plex Mono", monospace; }
-.app-header a[href="/"] > span:last-child { font-family: "Plex Mono", monospace; text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; font-weight: 500; }
-.nav-tab { border-radius: 0; color: var(--text-3); padding: 0 12px; height: 56px; margin: -1px 0; border-bottom: 2px solid transparent; }
+.app-header { background: var(--bg); backdrop-filter: none; border-bottom: 3px double var(--line-strong); }
+.logo-mark { border-radius: 50%; border: 1.5px solid var(--accent); background: transparent; color: var(--accent);
+    font-family: "Source Serif", serif; font-style: italic; font-weight: 400; font-size: 1rem; }
+.app-header a[href="/"] > span:last-child { font-family: "Source Serif", serif; font-size: 1.15rem; font-weight: 600; letter-spacing: -.01em; }
+.nav-tab { border-radius: 0; padding: 6px 2px; margin: 0 8px; color: var(--text-2); border-bottom: 2px solid transparent; }
 .nav-tab .icon { display: none; }
-.nav-tab-on { background: none; color: var(--text); border-bottom-color: var(--text); }
-.panel-card { border-radius: 0; background: var(--surface); border-color: var(--line); }
-.field { border-radius: 0; background: var(--bg); border-color: var(--line-strong); height: 34px; }
+.nav-tab-on { background: none; color: var(--text); border-bottom-color: var(--accent); }
+.panel-card { background: var(--surface); border-color: var(--line); box-shadow: none; }
+.field { background: var(--surface); border-color: var(--line-strong); border-radius: 2px; color: var(--text); }
 .field:focus { border-color: var(--text); }
-.btn-primary { border-radius: 0; background: var(--text); color: var(--bg); font-weight: 500; height: 34px; }
-.btn-ghost { border-radius: 0; height: 34px; color: var(--text-2); border-color: var(--line-strong); }
-.btn-ghost:hover { color: var(--text); background: var(--surface-2); }
-.btn-icon { border-radius: 0; }
-.chip { border-radius: 0; height: 26px; border-color: var(--line-strong); color: var(--text-3); }
-.chip:hover { color: var(--text); }
-.chip-on { background: var(--text); border-color: var(--text); color: var(--bg); }
-.tag { border-radius: 0; background: transparent; border: 1px solid var(--line-strong); color: var(--text-3); font-size: .65rem; }
-.card-img { border-radius: 4.75% / 3.5%; }
-.card-tile:hover .card-img, .deck-tile:hover .card-img { box-shadow: 0 0 0 1px var(--text); }
-.card-tile .text-\[13px\] { font-weight: 500; }
-.card-tile .text-xs { font-family: "Plex Mono", monospace; text-transform: uppercase; font-size: .65rem; letter-spacing: .05em; }
-.qty-badge { border-radius: 0; background: var(--text); color: var(--bg); backdrop-filter: none; font-size: .7rem; height: 20px; }
-.modal { border-radius: 0; box-shadow: none; border-color: var(--line-strong); }
-.modal-backdrop { backdrop-filter: none; background: rgba(0,0,0,.8); }
-.menu-pop { border-radius: 0; background: var(--surface); }
-.menu-item { border-radius: 0; }
-.where-row { border-radius: 0; background: transparent; border: 0; border-bottom: 1px solid var(--line); }
-.where-row-current { box-shadow: inset 2px 0 0 var(--text); }
-.deck-row { border-radius: 0; }
-.status-free { color: #d9a441; }
-.dot { border-radius: 0; width: 7px; height: 7px; }
-.toast { border-radius: 0; background: var(--text); color: var(--bg); border: 0; font-family: "Plex Mono", monospace; font-size: .8rem; }
-.bottom-nav { border-radius: 0; background: var(--bg); backdrop-filter: none; border-top: 1px solid var(--line-strong); }
-.bottom-nav button.on { color: var(--text); box-shadow: inset 0 2px 0 var(--text); } .bottom-nav button.on .icon { color: var(--text); }
-.table th { font-size: .65rem; border-bottom: 1px solid var(--line-strong); }
-.table td { padding: 6px 12px; }
+.btn-primary { background: var(--text); color: var(--surface); border-radius: 2px; font-weight: 500; }
+.btn-primary:hover { background: var(--accent); }
+.btn-ghost { border-radius: 2px; border-color: var(--line-strong); color: var(--text); }
+.btn-ghost:hover { background: var(--surface-2); }
+.btn-icon { border-radius: 2px; color: var(--text-2); }
+.chip { border-radius: 2px; color: var(--text-2); border-color: var(--line-strong); }
+.chip-on { background: var(--text); color: var(--surface); border-color: var(--text); }
+.chip-on .ms { filter: none; }
+.tag { border-radius: 2px; background: transparent; border: 1px solid var(--line); font-variant: small-caps; text-transform: lowercase; letter-spacing: .05em; }
 .divider-v { background: var(--line-strong); }
+.card-img { background: var(--surface-2); box-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.card-tile:hover .card-img, .deck-tile:hover .card-img { box-shadow: 0 0 0 2px var(--text); }
+.qty-badge { background: var(--surface); color: var(--text); border: 1px solid var(--line-strong); border-radius: 2px;
+    font-family: "Source Serif", serif; font-weight: 600; backdrop-filter: none; }
+.modal-backdrop { background: rgba(0,0,0,.65); backdrop-filter: none; }
+.modal { border-color: var(--line-strong); box-shadow: 0 30px 60px -20px rgba(0,0,0,.6); }
+.menu-pop { background: var(--surface); border-color: var(--line-strong); box-shadow: 0 10px 30px -10px rgba(0,0,0,.55); }
+.menu-item:hover { background: var(--surface-2); }
+.where-row { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.where-row-current { box-shadow: inset 2px 0 0 var(--accent); }
+.deck-row:hover, .deck-row:focus { background: var(--surface-2); }
+.status-free { color: #d9a441; }
+.status-missing { color: var(--text-3); }
+.toast { background: var(--text); color: var(--surface); border: 0; }
+.bottom-nav { background: var(--bg); border-top: 3px double var(--line-strong); backdrop-filter: none; }
+.bottom-nav button.on { color: var(--text); } .bottom-nav button.on .icon { color: var(--accent); }
+.table th { font-variant: small-caps; text-transform: lowercase; letter-spacing: .06em; font-size: .85rem; color: var(--text-2); border-bottom: 1px solid var(--line-strong); }
+.table td { border-color: var(--line); }
+.ms-cost { box-shadow: none !important; }
+.seg { border-radius: 2px; }
+.set-bar { height: 4px; border-radius: 0; } .set-bar i { background: var(--accent); }
+.set-row .text-zinc-100 { font-family: "Source Serif", Georgia, serif; }
+.curve-track i { border-radius: 2px 2px 0 0; } .hbar-track { height: 6px; border-radius: 0; } .hbar-track i { border-radius: 0; }
+.stat-tile b { font-family: "Source Serif", Georgia, serif; }
 .set-icon img { filter: invert(1) brightness(.9); }
-.seg { border-radius: 0; } .seg button { font-family: "Plex Mono", monospace; text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; }
-.seg button.on { box-shadow: inset 0 -2px 0 var(--text); }
-.set-bar { border-radius: 0; } .set-bar i { background: var(--text); }
-.curve-track i, .hbar-track, .hbar-track i, .stat-tile { border-radius: 0; }
-.stat-tile b { font-family: "IBM Plex Mono", monospace; font-weight: 500; }

@@ -43,15 +43,14 @@ function mtgApp() {
         busy: false,
         stats: { unique_cards: 0, total_cards: 0, value_eur: 0 },
         locations: [],
-        f: { q: '', location_id: '', set_code: '', sort: 'name', colors: [], color_mode: 'any', rarity: [], type: '', finish: '' },
+        f: { q: '', location_id: '', set_code: '', sort: 'price_desc', colors: [], color_mode: 'any', rarity: [], type: '', finish: '' },
         inv: { total: 0, page: 1, per_page: 60, results: [] },
         card: null,
         where: { total: 0, copies: [] },
         tr: { loading: false, data: null, error: '' },
         whereLoc: null, whereAll: false,
-        showEs: false,
         showBack: false,
-        add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1 },
+        add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1, proxy: false },
         newLoc: { name: '', kind: 'box', parent_id: '' },
         decks: [], deck: null, bulkDecks: { files: [], source: 'add', running: false, done: 0, results: [] }, deckView: 'list', deckHover: null, newDeck: { name: '', decklist: '', location_id: '', add: true }, pullFrom: '',
         importLoc: '', importMsg: '',
@@ -134,7 +133,7 @@ function mtgApp() {
             return list.slice().sort(by);
         },
         setName(code) { return (this.sets.list.find(st => st.set_code === code) || {}).name || code.toUpperCase(); },
-        openSet(st) { this.f.set_code = st.set_code; this.view = 'grid'; this.f.sort = 'name'; this.search(1); },
+        openSet(st) { this.f.set_code = st.set_code; this.view = 'grid'; this.f.sort = 'price_desc'; this.search(1); },
 
         async loadLocations() { this.locations = await api('/locations'); },
         async loadStats() { this.stats = await api('/stats'); },
@@ -190,7 +189,6 @@ function mtgApp() {
         },
         async loadTranslation() {
             const id = this.card.id;
-            this.showEs = false;
             this.tr = { loading: true, data: null, error: '' };
             try {
                 const data = await api(`/cards/${id}/translation?lang=es`);
@@ -211,11 +209,8 @@ function mtgApp() {
         cardImage() {
             const c = this.card;
             if (!c) return '';
-            if (this.showBack) {
-                if (this.showEs && this.tr.data?.image_back_large) return this.tr.data.image_back_large;
-                if (c.image_back_large) return c.image_back_large;
-            }
-            if (this.showEs && this.tr.data?.image_large) return this.tr.data.image_large;
+            // Siempre la imagen en inglés: las imágenes traducidas a menudo se ven mal.
+            if (this.showBack && c.image_back_large) return c.image_back_large;
             return c.image_large || c.image_normal || c.image_small || '';
         },
         // Solo las cartas de dos caras (cada cara con su imagen) tienen cara de atrás.
@@ -223,6 +218,13 @@ function mtgApp() {
         async loadWhere() { this.where = await api('/where?card_id=' + this.card.id); },
         async changeQty(c, delta) {
             await this.safe(() => api(`/inventory/${c.id}`, { method: 'PATCH', json: { quantity: c.quantity + delta } }));
+            this.refresh();
+        },
+        async toggleProxy(c) {
+            await this.safe(async () => {
+                await api(`/inventory/${c.id}`, { method: 'PATCH', json: { proxy: !c.proxy } });
+                this.toast(c.proxy ? 'Marcada como original' : 'Marcada como proxy: ya no suma al valor');
+            });
             this.refresh();
         },
         async moveCopy(c, to) {
@@ -240,7 +242,7 @@ function mtgApp() {
 
         // ---------- Añadir ----------
         openAdd(name = '') {
-            Object.assign(this.add, { open: true, query: name, names: [], prints: [], card_id: '', quantity: 1 });
+            Object.assign(this.add, { open: true, query: name, names: [], prints: [], card_id: '', quantity: 1, proxy: false });
             if (!this.add.location_id && this.locations.length) this.add.location_id = String(this.locations[0].id);
             if (name) this.loadPrints(name);
         },
@@ -258,7 +260,7 @@ function mtgApp() {
         async saveAdd() {
             const a = this.add;
             await this.safe(async () => {
-                await api('/inventory', { method: 'POST', json: { card_id: a.card_id, location_id: Number(a.location_id), quantity: a.quantity, finish: a.finish, condition: a.condition, language: a.language || 'en' } });
+                await api('/inventory', { method: 'POST', json: { card_id: a.card_id, location_id: Number(a.location_id), quantity: a.quantity, finish: a.finish, condition: a.condition, language: a.language || 'en', proxy: !!a.proxy } });
                 this.toast('Carta añadida');
                 a.open = false;
                 this.refresh();
