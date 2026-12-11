@@ -371,6 +371,14 @@ function mtgApp() {
             return `${q} añadida a ${e.to || '?'}`;
         },
 
+        // Estilo visual: se guarda en este navegador.
+        tema: localStorage.getItem('tema') === 'taller' ? 'taller' : 'catalogo',
+        setTema(t) {
+            this.tema = t;
+            localStorage.setItem('tema', t);
+            document.getElementById('tema-css').href = `/static/themes/${t}.css`;
+        },
+
         async logout() { await api('/auth/logout', { method: 'POST' }); location.href = '/login'; },
     };
 }

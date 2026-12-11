@@ -7,6 +7,9 @@
     <link href="/static/tailwind.css" rel="stylesheet" />
     <link href="/static/vendor/mana/css/mana.min.css" rel="stylesheet" />
     <link href="/static/style.css" rel="stylesheet" />
+    <link id="tema-css" href="/static/themes/catalogo.css" rel="stylesheet" />
+    <script>/* Estilo elegido en el menú de la cuenta (catalogo o taller) */
+        (function () { var t = localStorage.getItem('tema'); if (t === 'taller') document.getElementById('tema-css').href = '/static/themes/taller.css'; })();</script>
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#0b0b0d">
     <script defer src="/static/app.js"></script>
@@ -45,6 +48,10 @@
                 <div class="menu-pop">
                     <div class="px-2.5 py-2 text-[13px] faint">Conectado como <span class="text-zinc-100">{{ user.username }}</span></div>
                     <div class="px-2.5 pb-2 text-[13px] faint num xl:hidden" x-text="`${stats.total_cards} cartas · ${eur(stats.value_eur)}`"></div>
+                    <div class="px-2.5 pt-1 pb-1 label">Estilo</div>
+                    <button class="menu-item" @click="setTema('catalogo')"><span class="w-4 text-center" x-text="tema === 'catalogo' ? '•' : ''"></span>Catálogo (claro)</button>
+                    <button class="menu-item" @click="setTema('taller')"><span class="w-4 text-center" x-text="tema === 'taller' ? '•' : ''"></span>Taller (oscuro)</button>
+                    <div class="my-1 border-t border-white/5"></div>
                     <button class="menu-item" @click="logout()"><svg class="icon"><use href="#i-logout"/></svg>Cerrar sesión</button>
                 </div>
             </details>

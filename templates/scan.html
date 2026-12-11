@@ -9,6 +9,9 @@
     <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
     <link href="/static/tailwind.css" rel="stylesheet" />
     <link href="/static/style.css" rel="stylesheet" />
+    <link id="tema-css" href="/static/themes/catalogo.css" rel="stylesheet" />
+    <script>/* Estilo elegido en el menú de la cuenta (catalogo o taller) */
+        (function () { var t = localStorage.getItem('tema'); if (t === 'taller') document.getElementById('tema-css').href = '/static/themes/taller.css'; })();</script>
     <script defer src="/static/scan.js"></script>
     <script defer src="/static/vendor/alpine.min.js"></script>
 </head>
