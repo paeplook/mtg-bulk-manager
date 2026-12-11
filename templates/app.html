@@ -180,27 +180,32 @@
                     <option value="">Crear su ubicación dentro de "Mazos"</option>
                     <template x-for="l in locationTree()" :key="l.id"><option :value="l.id" x-text="'Usar ' + l.label"></option></template>
                 </select>
-                <button class="btn-primary w-full" @click="createDeck()">Crear y comparar</button>
+                <label class="flex items-center gap-2 text-xs text-zinc-300"><input type="checkbox" x-model="newDeck.add"> Añadir estas cartas a mi colección (las tengo en el mazo)</label>
+                <button class="btn-primary w-full" @click="createDeck()">Crear mazo</button>
             </div>
             <div class="panel-card p-3 space-y-2">
                 <h3 class="text-sm font-bold text-white">Importar varios mazos</h3>
-                <p class="text-xs text-zinc-400">Elige todos los .txt a la vez. Se crea un mazo por archivo dentro de "Mazos" y, si eliges de dónde coger las cartas, cada mazo se lleva sus copias.</p>
+                <p class="text-xs text-zinc-400">Elige todos los .txt a la vez. Se crea un mazo por archivo dentro de "Mazos" y sus cartas entran en tu colección con su edición y foil, en la ubicación de ese mazo.</p>
                 <label class="btn-ghost cursor-pointer text-center block w-full">
                     <span x-text="bulkDecks.files.length ? `${bulkDecks.files.length} archivos elegidos` : 'Elegir archivos .txt'"></span>
                     <input type="file" multiple accept=".txt,.dek,.dck,text/plain" class="hidden" x-ref="deckFiles" @change="pickDeckFiles($event)">
                 </label>
                 <select class="field" x-model="bulkDecks.source">
-                    <option value="">No mover cartas (solo crear las listas)</option>
+                    <option value="add">Añadir sus cartas a mi colección</option>
+                    <option value="">Solo crear las listas (no tocar la colección)</option>
                     <template x-for="l in locationTree()" :key="l.id"><option :value="l.id" x-text="'Coger las cartas de ' + l.label"></option></template>
                 </select>
                 <button class="btn-primary w-full" @click="importDecks()" :disabled="!bulkDecks.files.length || bulkDecks.running"
                         x-text="bulkDecks.running ? `Importando ${bulkDecks.done + 1} de ${bulkDecks.files.length}...` : 'Importar mazos'"></button>
                 <div class="space-y-1" x-show="bulkDecks.results.length">
                     <template x-for="r in bulkDecks.results" :key="r.name">
-                        <div class="text-xs flex gap-2">
-                            <span class="text-zinc-100 truncate flex-1" x-text="r.name"></span>
-                            <span x-show="r.error" class="text-red-400" x-text="r.error"></span>
-                            <span x-show="!r.error" class="text-zinc-400" x-text="`${r.cards} cartas` + (bulkDecks.source ? ` · ${r.moved} movidas · faltan ${r.missing}` : '')"></span>
+                        <div>
+                            <div class="text-xs flex gap-2">
+                                <span class="text-zinc-100 truncate flex-1" x-text="r.name"></span>
+                                <span x-show="r.error" class="text-red-400" x-text="r.error"></span>
+                                <span x-show="!r.error" class="text-zinc-400" x-text="`${r.cards} cartas` + (r.added !== null ? ` · ${r.added} añadidas` : (bulkDecks.source ? ` · ${r.moved} movidas · faltan ${r.missing}` : ''))"></span>
+                            </div>
+                            <div x-show="r.notFound.length" class="text-[11px] text-red-400" x-text="'No encontradas: ' + r.notFound.slice(0, 10).join(', ') + (r.notFound.length > 10 ? ` y ${r.notFound.length - 10} más` : '')"></div>
                         </div>
                     </template>
                 </div>

@@ -19,6 +19,7 @@ class DeckIn(BaseModel):
     decklist: str = ""
     location_id: Optional[int] = None  # ubicación física del mazo (si ya existe)
     create_location: bool = True  # crear la ubicación del mazo dentro de 'Mazos' si no se indica
+    add_to_collection: bool = False  # meter en la colección (en la ubicación del mazo) las cartas de la lista
 
 
 class DeckPatch(BaseModel):
@@ -77,11 +78,23 @@ def create_deck(data: DeckIn, db: Session = Depends(get_db), user: User = Depend
             db.add(loc)
             db.flush()
         location_id = loc.id
-    deck = Decklist(user_id=user.id, name=name, location_id=location_id)
+    # Subir otra vez un mazo con el mismo nombre actualiza su lista en vez de duplicarlo.
+    deck = db.scalar(select(Decklist).where(Decklist.user_id == user.id, Decklist.name == name))
+    if deck is None:
+        deck = Decklist(user_id=user.id, name=name, location_id=location_id)
+        db.add(deck)
+    elif location_id:
+        deck.location_id = location_id
+    location_id = deck.location_id
     _set_cards(deck, data.decklist)
-    db.add(deck)
+    db.flush()
+    out = _deck_out(deck)
+    if data.add_to_collection:
+        if not location_id:
+            raise HTTPException(status_code=400, detail="Para añadir las cartas a la colección el mazo necesita ubicación.")
+        out["collection"] = deck_svc.add_to_collection(db, user.id, data.decklist, location_id)
     db.commit()
-    return _deck_out(deck)
+    return out
 
 
 @router.get("/{deck_id}")

@@ -47,7 +47,7 @@ function mtgApp() {
         showEs: false,
         add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1 },
         newLoc: { name: '', kind: 'box', parent_id: '' },
-        decks: [], deck: null, bulkDecks: { files: [], source: '', running: false, done: 0, results: [] }, deckView: 'list', deckHover: null, newDeck: { name: '', decklist: '', location_id: '' }, pullFrom: '',
+        decks: [], deck: null, bulkDecks: { files: [], source: 'add', running: false, done: 0, results: [] }, deckView: 'list', deckHover: null, newDeck: { name: '', decklist: '', location_id: '', add: true }, pullFrom: '',
         importLoc: '', importMsg: '',
         events: [], lastEventId: 0, toasts: [],
 
@@ -258,11 +258,13 @@ function mtgApp() {
             b.running = true; b.done = 0; b.results = [];
             for (const file of b.files) {
                 const name = file.name.replace(/\.[^.]+$/, '');
-                const row = { name, cards: 0, moved: 0, missing: 0, error: '' };
+                const row = { name, cards: 0, moved: 0, missing: 0, added: null, notFound: [], error: '' };
                 try {
-                    const deck = await api('/decks', { method: 'POST', json: { name, decklist: await file.text(), location_id: null } });
+                    const add = b.source === 'add';
+                    const deck = await api('/decks', { method: 'POST', json: { name, decklist: await file.text(), location_id: null, add_to_collection: add } });
                     row.cards = deck.cards;
-                    if (b.source) {
+                    if (add) { row.added = deck.collection.added; row.notFound = deck.collection.not_found; }
+                    else if (b.source) {
                         const r = await api(`/decks/${deck.id}/pull`, { method: 'POST', json: { source_location_ids: [Number(b.source)] } });
                         row.moved = r.moved.reduce((n, m) => n + m.quantity, 0);
                         row.missing = r.missing.reduce((n, m) => n + m.quantity, 0);
@@ -272,7 +274,7 @@ function mtgApp() {
             }
             b.running = false; b.files = [];
             this.$refs.deckFiles.value = '';
-            this.loadDecks(); this.refresh();
+            this.loadDecks(); this.loadLocations(); this.refresh();
         },
         async loadDeckFile(ev) {
             const file = ev.target.files[0];
@@ -284,9 +286,11 @@ function mtgApp() {
         async createDeck() {
             const d = this.newDeck;
             await this.safe(async () => {
-                const deck = await api('/decks', { method: 'POST', json: { name: d.name, decklist: d.decklist, location_id: d.location_id ? Number(d.location_id) : null } });
+                const deck = await api('/decks', { method: 'POST', json: { name: d.name, decklist: d.decklist, location_id: d.location_id ? Number(d.location_id) : null, add_to_collection: d.add } });
                 Object.assign(d, { name: '', decklist: '', location_id: '' });
+                if (deck.collection) this.toast(`${deck.collection.added} cartas añadidas a tu colección` + (deck.collection.not_found.length ? ` · no encontradas: ${deck.collection.not_found.join(', ')}` : ''));
                 await Promise.all([this.loadDecks(), this.loadLocations()]);
+                this.refresh();
                 this.openDeck(deck.id);
             });
         },
