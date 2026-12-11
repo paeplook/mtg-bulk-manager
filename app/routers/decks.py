@@ -57,7 +57,14 @@ def _deck_out(deck: Decklist) -> dict:
 @router.get("")
 def list_decks(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     decks = db.scalars(select(Decklist).where(Decklist.user_id == user.id).order_by(Decklist.name)).all()
-    return [_deck_out(d) for d in decks]
+    covers = deck_svc.commander_covers(db, decks)
+    out = []
+    for d in decks:
+        item = _deck_out(d)
+        item.pop("decklist")
+        item.update(covers.get(d.id, {"commander": None, "image": None, "colors": []}))
+        out.append(item)
+    return out
 
 
 @router.post("")

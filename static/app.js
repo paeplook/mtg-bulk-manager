@@ -37,6 +37,8 @@ function mtgApp() {
         tab: 'collection',
         view: 'grid',
         filtersOpen: false,
+        locOpen: {},
+        deckForm: null,
         busy: false,
         stats: { unique_cards: 0, total_cards: 0, value_eur: 0 },
         locations: [],
@@ -82,6 +84,26 @@ function mtgApp() {
             return out;
         },
 
+        // Filas de Ubicaciones: con totales que suman las sububicaciones y plegadas por defecto.
+        locationRows() {
+            const tree = this.locationTree();
+            const kids = {};
+            this.locations.forEach(l => { if (l.parent_id) (kids[l.parent_id] ||= []).push(l.id); });
+            const byId = Object.fromEntries(this.locations.map(l => [l.id, l]));
+            const total = (id) => (kids[id] || []).reduce((acc, k) => {
+                const t = total(k); return [acc[0] + t[0], acc[1] + t[1]];
+            }, [byId[id].cards, byId[id].value_eur]);
+            const visible = (l) => !l.parent_id || (this.locOpen[l.parent_id] && visible(byId[l.parent_id]));
+            return tree.filter(visible).map(l => {
+                const [c, v] = total(l.id);
+                return { ...l, children: (kids[l.id] || []).length, total_cards: c, total_value: Math.round(v * 100) / 100 };
+            });
+        },
+        deckValue(d) { return (this.locations.find(l => l.id === d.location_id) || {}).value_eur || 0; },
+        // Recorte de la ilustración (Scryfall sirve la misma imagen en tamaño art_crop).
+        artCrop(url) { return url ? url.replace('/normal/', '/art_crop/').replace('/large/', '/art_crop/') : ''; },
+        addPrint() { return this.add.prints.find(p => p.id === this.add.card_id); },
+
         async loadLocations() { this.locations = await api('/locations'); },
         async loadStats() { this.stats = await api('/stats'); },
         async refresh() { await Promise.all([this.loadLocations(), this.loadStats(), this.search(this.inv.page)]); if (this.card) this.loadWhere(); },
@@ -107,6 +129,16 @@ function mtgApp() {
                 by[c.location_id].qty += c.quantity;
             }
             return Object.values(by).sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name));
+        },
+        whereText() {
+            if (!this.where.total) return '';
+            const s = this.whereSummary();
+            const inDecks = this.where.copies.filter(c => this.locations.find(l => l.id === c.location_id)?.kind === 'deck');
+            const deckQty = inDecks.reduce((n, c) => n + c.quantity, 0);
+            const deckCount = new Set(inDecks.map(c => c.location_id)).size;
+            const parts = s.filter(g => this.locations.find(l => l.id === g.id)?.kind !== 'deck').map(g => `${g.qty} en ${g.name}`);
+            if (deckQty) parts.push(`${deckQty} en ${deckCount} ${deckCount === 1 ? 'mazo' : 'mazos'}`);
+            return `${this.where.total} copias: ` + parts.join(', ');
         },
         whereFiltered() {
             const id = this.card?.id;
@@ -222,7 +254,7 @@ function mtgApp() {
         },
 
         // ---------- Mazos ----------
-        async loadDecks() { this.decks = await api('/decks'); },
+        async loadDecks() { this.decks = await api('/decks'); if (!this.decks.length) this.deckForm = 'new'; },
         async openDeck(id) {
             await this.safe(async () => { this.deck = await api(`/decks/${id}/check`); this.deckHover = null; });
         },
@@ -264,7 +296,8 @@ function mtgApp() {
             return `${c.card_name}: ${parts.join(' · ') || 'no la tienes'}`;
         },
         async openDeckCard(c) {
-            if (c.places.length || !c.card_id) return this.openCardByName(c.card_name);
+            // Con la carta identificada se abre siempre su ficha, aunque no tengas ninguna copia.
+            if (!c.card_id) return this.openCardByName(c.card_name);
             await this.safe(async () => { this.openCard(await api('/cards/' + c.card_id)); });
         },
         pickDeckFiles(ev) {
