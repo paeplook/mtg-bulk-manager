@@ -138,3 +138,55 @@ def undo(data: UndoIn, db: Session = Depends(get_db), user: User = Depends(get_c
     last.client_event_id = undo_id
     inv.safe_commit(db)
     return {"status": "ok"}
+
+
+@router.get("/destinations")
+def destinations(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Dónde se puede añadir lo escaneado: ubicaciones de la colección (con la ilustración de su carta
+    más cara) y mazos (con la de su comandante)."""
+    from sqlalchemy import func
+
+    from ..models import Decklist
+    from ..services import decks as deck_svc
+    from .locations import list_locations
+
+    locs = list_locations(db, user.id)
+    children: dict[int, list[dict]] = {}
+    for l in locs:
+        children.setdefault(l["parent_id"] or 0, []).append(l)
+    # Carta más cara de cada ubicación, para la imagen de fondo.
+    ranked = (select(InventoryItem.location_id, Card.image_normal,
+                     func.row_number().over(partition_by=InventoryItem.location_id,
+                                            order_by=func.coalesce(Card.price_eur, 0).desc()).label("rn"))
+              .join(Card, Card.id == InventoryItem.card_id)
+              .where(InventoryItem.user_id == user.id, Card.image_normal.is_not(None)).subquery())
+    covers = {lid: img for lid, img in db.execute(select(ranked.c.location_id, ranked.c.image_normal).where(ranked.c.rn == 1))}
+    decks = db.scalars(select(Decklist).where(Decklist.user_id == user.id)).all()
+    deck_by_loc = {d.location_id: d for d in decks if d.location_id}
+    deck_covers = deck_svc.commander_covers(db, decks)
+
+    def is_deck(l: dict) -> bool:
+        return l["kind"] == "deck" or l["id"] in deck_by_loc
+
+    collection, deck_out = [], []
+    by_id = {l["id"]: l for l in locs}
+    for l in locs:
+        if is_deck(l):
+            d = deck_by_loc.get(l["id"])
+            cover = deck_covers.get(d.id, {}) if d else {}
+            deck_out.append({"id": l["id"], "name": l["name"], "cards": l["cards"],
+                             "commander": cover.get("commander"), "colors": cover.get("colors", []),
+                             "image": cover.get("image") or covers.get(l["id"])})
+            continue
+        kids = children.get(l["id"], [])
+        # Una carpeta que solo agrupa mazos ("Mazos") no se ofrece como destino si está vacía.
+        if kids and all(is_deck(k) for k in kids) and not l["cards"]:
+            continue
+        parent = by_id.get(l["parent_id"]) if l["parent_id"] else None
+        collection.append({"id": l["id"], "name": l["name"], "kind": l["kind"], "cards": l["cards"],
+                           "path": f"{parent['name']} › {l['name']}" if parent else l["name"],
+                           "image": covers.get(l["id"])})
+    order = {"binder": 0, "bulk": 1, "box": 2, "other": 3}
+    collection.sort(key=lambda x: (order.get(x["kind"], 9), x["path"].lower()))
+    deck_out.sort(key=lambda x: x["name"].lower())
+    return {"collection": collection, "decks": deck_out}

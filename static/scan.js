@@ -1,5 +1,6 @@
-// Escáner del móvil (PWA). Flujo: apuntar a la carta → se reconoce sola → tocar dónde va → se guarda.
-// Lo escaneado va a una cola en el propio móvil que se envía a /api/v1/scans; sin conexión se envía al volver.
+// Escáner del móvil (PWA). Flujo: apuntar a cada carta → se reconoce sola y entra en el lote →
+// revisar edición y cantidades → "Añadir a" una ubicación de la colección o un mazo → se guarda todo junto.
+// Lo guardado va a una cola en el propio móvil que se envía a /api/v1/scans; sin conexión se envía al volver.
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
 
 async function scanApi(path, opts = {}) {
@@ -20,21 +21,20 @@ function uuid() {
 }
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const FINISH_LABEL = { nonfoil: 'Normal', foil: 'Foil', etched: 'Etched' };
+const euro = (n) => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
 
 function scanner() {
     return {
-        // Opciones por defecto de lo que se guarda (se recuerdan en el móvil)
-        opts: { finish: 'nonfoil', condition: 'near_mint', language: 'en', fixed_location: '', auto: true,
-                ...load('mtg-scan-opts', {}) },
-        tree: [], flat: {}, recent: load('mtg-scan-recent', []),
+        opts: { finish: 'nonfoil', condition: 'near_mint', language: 'en', auto: true, ...load('mtg-scan-opts', {}) },
+        dest: { collection: [], decks: [] }, destFilter: '',
         liveSupported: window.isSecureContext && !!navigator.mediaDevices?.getUserMedia,
         cameraOn: false, stream: null, torch: false, torchSupported: false, wakeLock: null,
-        busy: false, hint: '', steady: false,
-        online: navigator.onLine,
-        // Carta reconocida pendiente de elegir ubicación
-        result: null, exact: false, owned: [], prints: [], showPrints: false, qty: 1, finish: 'nonfoil', deckFilter: '',
-        manual: '', settings: false, toast: null,
+        busy: false, hint: '', steady: false, online: navigator.onLine,
+        // Lote: cartas escaneadas que aún no se han añadido a ninguna ubicación
+        lote: load('mtg-scan-lote', []),
+        sheet: null,          // null | 'lote' | 'add' | 'prints' | 'settings'
+        printsFor: null, prints: [], printsFilter: '', printsLoading: false,
+        manual: '', toast: null,
         queue: load('mtg-scan-queue', []),
         history: load('mtg-scan-history', []),
 
@@ -45,34 +45,19 @@ function scanner() {
                 if (document.hidden) this.stopCamera();
                 else if (this.liveSupported && this._wantCamera) this.startCamera();
             });
-            await this.loadLocations();
+            this.loadDestinations();
             if (this.liveSupported) { this._wantCamera = true; this.startCamera(); }
-            else this.hint = '';
             this.flush();
             setInterval(() => this.flush(), 15000);
         },
-        async loadLocations() {
-            try {
-                const locs = await scanApi('/locations');
-                const byParent = {};
-                locs.forEach((l) => (byParent[l.parent_id || 0] ||= []).push(l));
-                const flat = {};
-                const build = (pid, prefix) => (byParent[pid] || []).map((l) => {
-                    const label = prefix ? `${prefix} › ${l.name}` : l.name;
-                    flat[l.id] = { id: l.id, name: l.name, label, kind: l.kind, cards: l.cards };
-                    return { id: l.id, name: l.name, label, kind: l.kind, cards: l.cards, children: build(l.id, label) };
-                });
-                this.tree = build(0, '');
-                this.flat = flat;
-                this.recent = this.recent.filter((id) => flat[id]);
-                if (this.opts.fixed_location && !flat[this.opts.fixed_location]) this.opts.fixed_location = '';
-            } catch (e) { this.hint = e.message; }
+        async loadDestinations() {
+            try { this.dest = await scanApi('/scans/destinations'); } catch (e) { this.hint = e.message; }
         },
         saveOpts() { localStorage.setItem('mtg-scan-opts', JSON.stringify(this.opts)); },
         persist() {
+            localStorage.setItem('mtg-scan-lote', JSON.stringify(this.lote));
             localStorage.setItem('mtg-scan-queue', JSON.stringify(this.queue));
-            localStorage.setItem('mtg-scan-history', JSON.stringify(this.history.slice(0, 60)));
-            localStorage.setItem('mtg-scan-recent', JSON.stringify(this.recent.slice(0, 4)));
+            localStorage.setItem('mtg-scan-history', JSON.stringify(this.history.slice(0, 80)));
         },
 
         // ---------- Cámara ----------
@@ -105,8 +90,6 @@ function scanner() {
             if (!track) return;
             try { await track.applyConstraints({ advanced: [{ torch: !this.torch }] }); this.torch = !this.torch; } catch { /* sin linterna */ }
         },
-
-        // Zona del vídeo que queda dentro del marco guía (en píxeles del vídeo).
         frameRect() {
             const video = this.$refs.video, frame = this.$refs.frame;
             const vr = video.getBoundingClientRect(), fr = frame.getBoundingClientRect();
@@ -122,9 +105,8 @@ function scanner() {
             canvas.getContext('2d').drawImage(this.$refs.video, r.sx, r.sy, r.sw, r.sh, 0, 0, canvas.width, canvas.height);
             return new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.9));
         },
-
-        // Modo automático: mira el marco varias veces por segundo; cuando la imagen se queda quieta
-        // y hay algo con contraste (una carta), la reconoce. No repite hasta que la imagen cambie.
+        // Modo automático: cuando la imagen del marco se queda quieta y tiene contraste (una carta), la reconoce.
+        // No repite hasta que la imagen cambie (al poner la siguiente carta).
         startWatch() {
             clearInterval(this._watch);
             const small = document.createElement('canvas');
@@ -147,10 +129,10 @@ function scanner() {
                 const sd = Math.sqrt(varc / g.length);
                 diff = prev ? diff / g.length : 255;
                 prev = g;
-                if (diff > 14) { this._armed = true; still = 0; this.steady = false; return; }  // se ha movido: lista para la siguiente
+                if (diff > 14) { this._armed = true; still = 0; this.steady = false; return; }
                 still = diff < 6 ? still + 1 : 0;
                 this.steady = still >= 2 && sd > 25;
-                if (this.opts.auto && this._armed && this.steady && still >= 3 && !this.busy && !this.result && this.online) {
+                if (this.opts.auto && this._armed && this.steady && still >= 3 && !this.busy && !this.sheet && this.online) {
                     this._armed = false;
                     this.captureLive(true);
                 }
@@ -162,7 +144,6 @@ function scanner() {
             ev.target.value = '';
             if (file) await this.recognize(file, false);
         },
-
         async recognize(blob, auto) {
             if (!this.online) { this.hint = 'Sin conexión: busca la carta por nombre cuando vuelva la red.'; return; }
             this.busy = true; this.hint = 'Reconociendo...';
@@ -177,16 +158,9 @@ function scanner() {
                 }
                 if (navigator.vibrate) navigator.vibrate(50);
                 this.hint = '';
-                this.show(r.card, r.exact_print, r.owned || []);
+                this.addToLote(r.card, r.exact_print, r.owned || []);
             } catch (e) { this.hint = e.message; }
             finally { this.busy = false; }
-        },
-        show(card, exact, owned) {
-            this.result = card; this.exact = exact; this.owned = owned; this.qty = 1; this.prints = []; this.showPrints = !exact;
-            this.finish = this.opts.finish; this.deckFilter = '';
-            if (!exact) this.loadPrints();
-            // Con ubicación fija y edición segura se guarda sin preguntar.
-            if (this.opts.fixed_location && exact) this.place(Number(this.opts.fixed_location));
         },
         async searchManual() {
             const q = this.manual.trim();
@@ -194,73 +168,129 @@ function scanner() {
             try {
                 let cards = [];
                 try { cards = (await scanApi('/cards/prints?name=' + encodeURIComponent(q))).cards; } catch { /* probar aproximada */ }
-                let card = cards[0];
-                if (!card) card = await scanApi('/cards/named?name=' + encodeURIComponent(q));
+                const card = cards[0] || await scanApi('/cards/named?name=' + encodeURIComponent(q));
                 const owned = (await scanApi('/scans/owned?card_id=' + encodeURIComponent(card.id)).catch(() => ({ owned: [] }))).owned;
                 this.manual = '';
-                this.result = card; this.exact = cards.length === 1; this.owned = owned; this.qty = 1;
-                this.finish = this.opts.finish; this.prints = cards.length > 1 ? cards : []; this.showPrints = cards.length > 1;
+                const item = this.addToLote(card, cards.length === 1, owned);
+                if (cards.length > 1) { this.prints = cards; this.openPrints(item, true); }
             } catch (e) { this.flash(e.message); }
         },
-        async loadPrints() {
-            if (!this.result) return;
-            this.showPrints = true;
-            if (this.prints.length) return;
-            try { this.prints = (await scanApi('/cards/prints?name=' + encodeURIComponent(this.result.name))).cards; }
-            catch (e) { this.flash(e.message); }
-        },
-        pickPrint(p) { this.result = p; this.exact = true; this.showPrints = false; },
-        discard() { this.result = null; this.prints = []; this.showPrints = false; },
-        price(card, finish) {
-            const p = finish !== 'nonfoil' ? (card?.price_eur_foil ?? card?.price_eur) : card?.price_eur;
-            return p != null ? p.toFixed(2).replace('.', ',') + ' €' : '';
-        },
-        ownedTotal() { return this.owned.reduce((s, o) => s + o.quantity, 0); },
-        decksOf(node) {
-            const f = this.deckFilter.trim().toLowerCase();
-            return f ? node.children.filter((c) => c.name.toLowerCase().includes(f)) : node.children;
-        },
 
-        // ---------- Guardar ----------
-        place(locationId) {
-            if (!this.result || !locationId) return;
-            const loc = this.flat[locationId];
-            const item = {
-                client_event_id: uuid(), card_id: this.result.id, location_id: locationId, quantity: this.qty || 1,
-                finish: this.finish, condition: this.opts.condition, language: this.opts.language,
-            };
-            this.queue.push(item);
-            this.history.unshift({
-                client_event_id: item.client_event_id, name: this.result.name, image: this.result.image_small,
-                set: (this.result.set_code || '').toUpperCase() + ' #' + this.result.collector_number,
-                quantity: item.quantity, finish: item.finish, location: loc?.label || '', status: 'pending',
-                value: Number(item.finish !== 'nonfoil' ? (this.result.price_eur_foil ?? this.result.price_eur) : this.result.price_eur) || 0,
-            });
-            this.recent = [locationId, ...this.recent.filter((id) => id !== locationId)].slice(0, 4);
-            this.result = null; this.prints = []; this.showPrints = false;
-            this.persist();
-            this.flash(`${item.quantity}× guardada en ${loc?.name || 'la ubicación'}`, item.client_event_id);
-            this.flush();
-        },
-        flash(text, undoId = null) {
-            clearTimeout(this._toastT);
-            this.toast = { text, undoId };
-            this._toastT = setTimeout(() => { this.toast = null; }, undoId ? 5000 : 3000);
-        },
-        async undo(id) {
-            const h = this.history.find((x) => x.client_event_id === id);
-            if (!h || h.status === 'undone') return;
-            this.toast = null;
-            const queued = this.queue.findIndex((q) => q.client_event_id === id);
-            if (queued >= 0) {
-                this.queue.splice(queued, 1);
-                h.status = 'undone';
+        // ---------- Lote ----------
+        addToLote(card, exact, owned) {
+            const finish = this.opts.finish;
+            const same = this.lote.find((x) => x.card.id === card.id && x.finish === finish);
+            if (same) {  // otra copia de la misma carta: suma una
+                same.qty++; same.at = Date.now();
+                this.lote = [same, ...this.lote.filter((x) => x !== same)];
             } else {
-                try { await scanApi('/scans/undo', { method: 'POST', json: { client_event_id: id } }); h.status = 'undone'; }
-                catch (e) { this.flash(e.message); return; }
+                this.lote.unshift({ key: uuid(), card, exact, owned, qty: 1, finish, at: Date.now() });
             }
             this.persist();
-            this.flash('Deshecho');
+            return this.lote[0];
+        },
+        get last() { return this.lote[0] || null; },
+        loteCount() { return this.lote.reduce((s, x) => s + x.qty, 0); },
+        loteValue() { return euro(this.lote.reduce((s, x) => s + this.priceOf(x.card, x.finish) * x.qty, 0)); },
+        priceOf(card, finish) {
+            const p = finish !== 'nonfoil' ? (card?.price_eur_foil ?? card?.price_eur) : card?.price_eur;
+            return Number(p) || 0;
+        },
+        price(card, finish) {
+            const p = finish !== 'nonfoil' ? (card?.price_eur_foil ?? card?.price_eur) : card?.price_eur;
+            return p != null ? euro(p) : '—';
+        },
+        setIcon(card) { return card?.set_code ? `--icon: url(/api/v1/set-icons/${card.set_code}.svg)` : ''; },
+        rarityClass(card) { return 'r-' + (card?.rarity || 'common'); },
+        cycleFinish(item) {
+            item.finish = { nonfoil: 'foil', foil: 'etched', etched: 'nonfoil' }[item.finish] || 'nonfoil';
+            this.persist();
+        },
+        finishLabel(f) { return { nonfoil: 'Normal', foil: 'Foil', etched: 'Etched' }[f] || f; },
+        bump(item, d) {
+            item.qty = Math.max(0, item.qty + d);
+            if (!item.qty) this.removeItem(item); else this.persist();
+        },
+        removeItem(item) { this.lote = this.lote.filter((x) => x !== item); this.persist(); },
+        clearLote() { this.lote = []; this.sheet = null; this.persist(); },
+        ownedText(item) {
+            if (!item.owned?.length) return 'Nueva en tu colección';
+            const total = item.owned.reduce((s, o) => s + o.quantity, 0);
+            return `Ya tienes ${total}: ` + item.owned.map((o) => `${o.quantity} en ${o.location}`).join(', ');
+        },
+
+        // ---------- Elegir edición / ilustración ----------
+        async openPrints(item, keep = false) {
+            this.printsFor = item; this.printsFilter = ''; this.sheet = 'prints';
+            if (keep) return;
+            this.prints = []; this.printsLoading = true;
+            try { this.prints = (await scanApi('/cards/prints?name=' + encodeURIComponent(item.card.name))).cards; }
+            catch (e) { this.flash(e.message); }
+            finally { this.printsLoading = false; }
+        },
+        filteredPrints() {
+            const f = this.printsFilter.trim().toLowerCase();
+            if (!f) return this.prints;
+            return this.prints.filter((p) => (p.set_name || '').toLowerCase().includes(f) || p.set_code.toLowerCase().includes(f)
+                || String(p.collector_number).includes(f));
+        },
+        pickPrint(p) {
+            if (this.printsFor) { this.printsFor.card = p; this.printsFor.exact = true; }
+            this.persist();
+            this.sheet = this._returnTo || null; this._returnTo = null;
+        },
+        editPrint(item) { this._returnTo = 'lote'; this.openPrints(item); },
+
+        // ---------- Añadir a ----------
+        openAdd() { if (this.lote.length) { this.destFilter = ''; this.sheet = 'add'; this.loadDestinations(); } },
+        artCrop(url) { return url ? url.replace('/normal/', '/art_crop/').replace('/large/', '/art_crop/') : ''; },
+        filteredDecks() {
+            const f = this.destFilter.trim().toLowerCase();
+            return f ? this.dest.decks.filter((d) => d.name.toLowerCase().includes(f) || (d.commander || '').toLowerCase().includes(f)) : this.dest.decks;
+        },
+        addAll(loc) {
+            if (!this.lote.length) return;
+            const ids = [];
+            for (const x of [...this.lote].reverse()) {
+                const item = {
+                    client_event_id: uuid(), card_id: x.card.id, location_id: loc.id, quantity: x.qty,
+                    finish: x.finish, condition: this.opts.condition, language: this.opts.language,
+                };
+                ids.push(item.client_event_id);
+                this.queue.push(item);
+                this.history.unshift({
+                    client_event_id: item.client_event_id, name: x.card.name, image: x.card.image_small,
+                    set_code: x.card.set_code, rarity: x.card.rarity, number: x.card.collector_number,
+                    quantity: x.qty, finish: x.finish, location: loc.name, status: 'pending',
+                    value: this.priceOf(x.card, x.finish),
+                });
+            }
+            const n = this.loteCount();
+            this.lote = []; this.sheet = null;
+            this.persist();
+            this.flash(`${n} ${n === 1 ? 'carta añadida' : 'cartas añadidas'} a ${loc.name}`, ids);
+            this.flush();
+        },
+
+        // ---------- Avisos, deshacer y envío ----------
+        flash(text, undoIds = null) {
+            clearTimeout(this._toastT);
+            this.toast = { text, undoIds };
+            this._toastT = setTimeout(() => { this.toast = null; }, undoIds ? 6000 : 3000);
+        },
+        async undo(ids) {
+            this.toast = null;
+            let failed = 0;
+            for (const id of [].concat(ids)) {
+                const h = this.history.find((x) => x.client_event_id === id);
+                if (!h || h.status === 'undone') continue;
+                const queued = this.queue.findIndex((q) => q.client_event_id === id);
+                if (queued >= 0) { this.queue.splice(queued, 1); h.status = 'undone'; continue; }
+                try { await scanApi('/scans/undo', { method: 'POST', json: { client_event_id: id } }); h.status = 'undone'; }
+                catch { failed++; }
+            }
+            this.persist();
+            this.flash(failed ? `No se pudieron deshacer ${failed}` : 'Deshecho');
         },
         async flush() {
             if (!this.queue.length || !navigator.onLine || this._flushing) return;
@@ -279,11 +309,9 @@ function scanner() {
             } catch (e) { /* se reintenta luego */ }
             finally { this._flushing = false; }
         },
-
-        // ---------- Sesión ----------
         sessionRows() { return this.history.filter((h) => h.status !== 'undone'); },
         sessionCount() { return this.sessionRows().reduce((s, h) => s + h.quantity, 0); },
-        sessionValue() { return this.sessionRows().reduce((s, h) => s + (h.value || 0) * h.quantity, 0).toFixed(2).replace('.', ',') + ' €'; },
+        sessionValue() { return euro(this.sessionRows().reduce((s, h) => s + (h.value || 0) * h.quantity, 0)); },
         clearSession() { this.history = this.history.filter((h) => h.status === 'pending'); this.persist(); },
         statusLabel(s) { return { ok: 'Guardada', pending: 'En cola', not_found: 'No encontrada', error: 'Error', undone: 'Deshecha' }[s] || s; },
         statusClass(s) { return s === 'ok' ? 'st-ok' : s === 'pending' ? 'st-pending' : s === 'undone' ? 'st-undone' : 'st-bad'; },

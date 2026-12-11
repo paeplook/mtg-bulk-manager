@@ -26,28 +26,25 @@
         <span class="title">Escáner</span>
         <span class="scan-pill" :class="!online && 'off'"
               x-text="!online ? `Sin conexión · ${queue.length} en cola` : queue.length ? `${queue.length} enviando` : 'Al día'"></span>
-        <button class="btn-icon" @click="settings = true" aria-label="Ajustes"><svg class="icon icon-lg"><use href="#i-filter"/></svg></button>
+        <button class="btn-icon" @click="sheet = 'settings'" aria-label="Ajustes"><svg class="icon icon-lg"><use href="#i-filter"/></svg></button>
     </header>
 
     <!-- Cámara en directo (necesita HTTPS) -->
     <div x-show="liveSupported">
-            <div class="viewer">
-                <video x-ref="video" autoplay playsinline muted></video>
-                <div x-ref="frame" class="frame" :class="busy ? 'busy' : (steady && opts.auto ? 'steady' : '')"></div>
-                <div class="tools">
-                    <button x-show="torchSupported" :class="torch && 'on'" @click="toggleTorch()" aria-label="Linterna">Luz</button>
-                    <button @click="toggleCamera()" x-text="cameraOn ? 'Off' : 'On'" aria-label="Encender o apagar la cámara"></button>
-                </div>
-                <div class="hint" x-text="hint || (!cameraOn ? 'Cámara apagada' : opts.auto ? 'Encaja la carta en el marco y no la muevas' : 'Encaja la carta y pulsa el botón')"></div>
+        <div class="viewer">
+            <video x-ref="video" autoplay playsinline muted></video>
+            <div x-ref="frame" class="frame" :class="busy ? 'busy' : (steady && opts.auto ? 'steady' : '')"></div>
+            <div class="lote-total" x-show="lote.length" x-text="loteValue()"></div>
+            <div class="tools">
+                <button class="lote-btn" @click="lote.length && (sheet = 'lote')" aria-label="Ver lote">
+                    <svg class="icon icon-lg"><use href="#i-stack"/></svg>
+                    <b x-show="lote.length" x-text="loteCount()"></b>
+                </button>
+                <button x-show="torchSupported" :class="torch && 'on'" @click="toggleTorch()" aria-label="Linterna">Luz</button>
+                <button @click="toggleCamera()" x-text="cameraOn ? 'Off' : 'On'" aria-label="Encender o apagar la cámara"></button>
             </div>
-            <div class="shutter-row">
-                <div class="mode-switch">
-                    <button :class="opts.auto && 'on'" @click="opts.auto = true; saveOpts()">Auto</button>
-                    <button :class="!opts.auto && 'on'" @click="opts.auto = false; saveOpts()">Manual</button>
-                </div>
-                <button class="shutter" @click="captureLive()" :disabled="busy || !cameraOn" aria-label="Escanear"><i></i></button>
-                <div class="text-right text-[12px] faint" x-text="opts.fixed_location ? 'Todo a: ' + (flat[opts.fixed_location]?.name || '') : 'Eliges dónde va'"></div>
-            </div>
+            <div class="hint" x-show="hint || !last" x-text="hint || (!cameraOn ? 'Cámara apagada' : opts.auto ? 'Encaja la carta en el marco y no la muevas' : 'Encaja la carta y pulsa el botón')"></div>
+        </div>
     </div>
 
     <!-- Sin HTTPS: foto suelta -->
@@ -59,16 +56,59 @@
         <p x-text="busy ? 'Reconociendo...' : (hint || 'Llena el encuadre con la carta. La cámara en directo se activa cuando la web va por HTTPS.')"></p>
     </div>
 
+    <!-- Última carta escaneada -->
+    <template x-if="last">
+        <div class="last">
+            <button class="last-bar" @click="openPrints(last)" aria-label="Cambiar edición o ilustración">
+                <img :src="last.card.image_small" class="card-img" alt="">
+                <span class="min-w-0 flex-1 text-left">
+                    <span class="last-name"><i class="set-sym" :class="rarityClass(last.card)" :style="setIcon(last.card)"></i><span x-text="last.card.name"></span></span>
+                    <span class="last-set" x-text="(last.card.set_name || last.card.set_code.toUpperCase()) + ' · #' + last.card.collector_number"></span>
+                    <span class="last-price num" x-text="price(last.card, last.finish)"></span>
+                </span>
+                <span class="last-edit" :class="!last.exact && 'warn'" x-text="last.exact ? 'Edición' : 'Elige edición'"></span>
+                <svg class="icon" style="transform:rotate(-90deg)"><use href="#i-chevron"/></svg>
+            </button>
+            <div class="last-opts">
+                <button class="chip" :class="last.finish !== 'nonfoil' && 'chip-on'" @click="cycleFinish(last)" x-text="finishLabel(last.finish)"></button>
+                <div class="stepper">
+                    <button @click="bump(last, -1)" aria-label="Una menos"><svg class="icon"><use href="#i-minus"/></svg></button>
+                    <span class="num" x-text="last.qty"></span>
+                    <button @click="bump(last, 1)" aria-label="Una más"><svg class="icon"><use href="#i-plus"/></svg></button>
+                </div>
+                <span class="text-[12px] faint truncate flex-1" x-text="ownedText(last)"></span>
+            </div>
+        </div>
+    </template>
+
+    <div class="shutter-row" x-show="liveSupported">
+        <div class="mode-switch">
+            <button :class="opts.auto && 'on'" @click="opts.auto = true; saveOpts()">Auto</button>
+            <button :class="!opts.auto && 'on'" @click="opts.auto = false; saveOpts()">Manual</button>
+        </div>
+        <button class="shutter" @click="captureLive()" :disabled="busy || !cameraOn" aria-label="Escanear"><i></i></button>
+        <span></span>
+    </div>
+
+    <div class="add-row">
+        <button class="btn-ghost" @click="sheet = 'lote'" :disabled="!lote.length">
+            Lote <span class="num" x-text="'(' + loteCount() + ')'"></span>
+        </button>
+        <button class="btn-primary flex-1" @click="openAdd()" :disabled="!lote.length">
+            <svg class="icon"><use href="#i-plus"/></svg> Añadir a…
+        </button>
+    </div>
+
     <!-- Búsqueda manual -->
     <div class="flex gap-2 px-3">
         <input class="field" placeholder="O escribe el nombre de la carta" x-model="manual" @keydown.enter="searchManual()" enterkeyhint="search">
         <button class="btn-ghost" @click="searchManual()" aria-label="Buscar"><svg class="icon"><use href="#i-search"/></svg></button>
     </div>
 
-    <!-- Esta sesión -->
+    <!-- Guardadas en esta sesión -->
     <section class="session" x-show="history.length">
         <div class="session-head">
-            <span class="serif">Esta sesión</span>
+            <span class="serif">Guardadas</span>
             <span class="text-[13px] muted"><span x-text="sessionCount() === 1 ? '1 carta' : sessionCount() + ' cartas'"></span> · <span x-text="sessionValue()"></span>
                 <button class="undo-btn ml-2" @click="clearSession()">Limpiar</button></span>
         </div>
@@ -77,7 +117,7 @@
                 <img :src="h.image" class="card-img" x-show="h.image" alt="">
                 <div class="info">
                     <div :class="h.status === 'undone' && 'st-undone'"><span x-text="h.quantity + '× ' + h.name"></span><span class="faint" x-show="h.finish !== 'nonfoil'"> · foil</span></div>
-                    <div class="where" x-text="h.location + ' · ' + h.set"></div>
+                    <div class="where" x-text="h.location"></div>
                 </div>
                 <span class="text-[12px]" :class="statusClass(h.status)" x-text="statusLabel(h.status)"></span>
                 <button class="undo-btn" x-show="h.status === 'ok' || h.status === 'pending'" @click="undo(h.client_event_id)">Deshacer</button>
@@ -86,92 +126,102 @@
     </section>
 </div>
 
-<!-- Hoja: carta reconocida y dónde va -->
-<div class="sheet-backdrop" x-show="result" x-transition.opacity @click="discard()"></div>
-<div class="sheet" x-show="result" x-transition:enter="t-enter" x-transition:enter-start="t-from" x-transition:enter-end="t-to">
+<div class="sheet-backdrop" x-show="sheet" x-transition.opacity @click="sheet = null"></div>
+
+<!-- Lote -->
+<div class="sheet sheet-tall" x-show="sheet === 'lote'">
     <div class="grip"></div>
-    <template x-if="result">
-        <div>
-            <div class="found">
-                <img :src="result.image_normal || result.image_small" class="card-img" alt="">
+    <div class="sheet-head">
+        <span class="serif" x-text="loteCount() === 1 ? '1 carta escaneada' : loteCount() + ' cartas escaneadas'"></span>
+        <span class="num muted" x-text="loteValue()"></span>
+    </div>
+    <div class="lote-list">
+        <template x-for="x in lote" :key="x.key">
+            <div class="lote-row">
+                <button @click="editPrint(x)" class="flex-none"><img :src="x.card.image_small" class="card-img" alt=""></button>
                 <div class="min-w-0 flex-1">
-                    <div class="name" x-text="result.name"></div>
-                    <div class="meta mt-1">
-                        <img :src="result.set_icon" x-show="result.set_icon" alt="">
-                        <span x-text="(result.set_name || result.set_code.toUpperCase()) + ' · #' + result.collector_number"></span>
-                    </div>
-                    <div class="meta mt-1"><b class="num" x-text="price(result, finish)"></b></div>
-                    <div class="text-[12px] mt-1" style="color:var(--accent)" x-show="!exact">Edición sin confirmar: elige la buena abajo.</div>
-                    <button class="undo-btn mt-2" @click="showPrints ? showPrints = false : loadPrints()" x-text="showPrints ? 'Ocultar ediciones' : 'Cambiar edición'"></button>
-                </div>
-            </div>
-            <div class="prints-grid" x-show="showPrints && prints.length">
-                <template x-for="p in prints" :key="p.id">
-                    <button @click="pickPrint(p)" :class="p.id === result.id && 'on'">
-                        <img :src="p.image_small" loading="lazy" class="card-img" alt="">
-                        <span x-text="p.set_code.toUpperCase() + ' #' + p.collector_number"></span>
+                    <div class="lote-name"><span x-text="x.qty + '× ' + x.card.name"></span></div>
+                    <button class="lote-set" @click="editPrint(x)">
+                        <i class="set-sym" :class="rarityClass(x.card)" :style="setIcon(x.card)"></i>
+                        <span class="truncate" x-text="(x.card.set_name || x.card.set_code.toUpperCase())"></span>
+                        <span class="faint" x-text="'#' + x.card.collector_number"></span>
                     </button>
-                </template>
-            </div>
-
-            <div class="owned" x-show="owned.length">
-                Ya tienes <b x-text="ownedTotal()"></b>:
-                <span x-text="owned.map(o => o.quantity + ' en ' + o.location).join(', ')"></span>
-            </div>
-            <div class="owned" x-show="!owned.length" style="border-color:var(--ok)">Es nueva en tu colección.</div>
-
-            <div class="opt-row">
-                <div class="stepper">
-                    <button @click="qty = Math.max(1, qty - 1)" aria-label="Menos"><svg class="icon"><use href="#i-minus"/></svg></button>
-                    <span class="num" x-text="qty"></span>
-                    <button @click="qty++" aria-label="Más"><svg class="icon"><use href="#i-plus"/></svg></button>
-                </div>
-                <div class="chips">
-                    <template x-for="f in ['nonfoil', 'foil', 'etched']" :key="f">
-                        <button class="chip" :class="finish === f && 'chip-on'" @click="finish = f" x-text="{nonfoil: 'Normal', foil: 'Foil', etched: 'Etched'}[f]"></button>
-                    </template>
-                </div>
-            </div>
-
-            <h4>¿Dónde la guardas?</h4>
-            <div class="loc-list" x-show="recent.length">
-                <template x-for="id in recent" :key="'r' + id">
-                    <button class="loc-btn recent" @click="place(id)"><span x-text="flat[id]?.label"></span><small>Reciente</small></button>
-                </template>
-            </div>
-            <div class="loc-list mt-3">
-                <template x-for="n in tree" :key="n.id">
-                    <div>
-                        <template x-if="!n.children.length">
-                            <button class="loc-btn" @click="place(n.id)"><span x-text="n.name"></span><small x-text="n.cards === 1 ? '1 carta' : n.cards + ' cartas'"></small></button>
-                        </template>
-                        <template x-if="n.children.length">
-                            <details :open="n.children.length <= 6">
-                                <summary class="loc-btn"><span x-text="n.name"></span>
-                                    <small class="flex items-center gap-1"><span x-text="n.children.length + (n.kind === 'deck' || n.children.every(c => c.kind === 'deck') ? ' mazos' : '')"></span><svg class="icon"><use href="#i-chevron"/></svg></small></summary>
-                                <div class="loc-sub">
-                                    <button class="loc-btn" @click="place(n.id)"><span x-text="n.name + ' (suelta)'"></span><small x-text="n.cards === 1 ? '1 carta' : n.cards + ' cartas'"></small></button>
-                                    <input class="field my-2" style="width:calc(100% - 12px)" placeholder="Filtrar" x-model="deckFilter" x-show="n.children.length > 6">
-                                    <template x-for="c in decksOf(n)" :key="c.id">
-                                        <button class="loc-btn" @click="place(c.id)"><span x-text="c.name"></span><small x-text="c.cards === 1 ? '1 carta' : c.cards + ' cartas'"></small></button>
-                                    </template>
-                                </div>
-                            </details>
-                        </template>
+                    <div class="text-[12px]" style="color:var(--accent)" x-show="!x.exact">Edición sin confirmar: toca la carta para elegirla.</div>
+                    <div class="lote-opts">
+                        <b class="num" x-text="price(x.card, x.finish)"></b>
+                        <button class="chip" :class="x.finish !== 'nonfoil' && 'chip-on'" @click="cycleFinish(x)" x-text="finishLabel(x.finish)"></button>
+                        <div class="stepper stepper-sm">
+                            <button @click="bump(x, -1)" aria-label="Una menos"><svg class="icon"><use href="#i-minus"/></svg></button>
+                            <span class="num" x-text="x.qty"></span>
+                            <button @click="bump(x, 1)" aria-label="Una más"><svg class="icon"><use href="#i-plus"/></svg></button>
+                        </div>
                     </div>
-                </template>
+                    <div class="text-[12px] faint mt-1" x-text="ownedText(x)"></div>
+                </div>
+                <button class="btn-icon" @click="removeItem(x)" aria-label="Quitar del lote"><svg class="icon"><use href="#i-trash"/></svg></button>
             </div>
-            <button class="btn-ghost w-full mt-4" @click="discard()">Descartar</button>
-        </div>
-    </template>
+        </template>
+    </div>
+    <div class="sheet-foot">
+        <button class="btn-ghost" @click="clearLote()">Vaciar</button>
+        <button class="btn-primary flex-1" @click="openAdd()"><svg class="icon"><use href="#i-plus"/></svg> Añadir a…</button>
+    </div>
+</div>
+
+<!-- Elegir edición / ilustración -->
+<div class="sheet" x-show="sheet === 'prints'">
+    <div class="grip"></div>
+    <div class="sheet-head"><span class="serif" x-text="printsFor?.card.name"></span>
+        <span class="muted text-[13px]" x-text="prints.length ? prints.length + ' ediciones' : ''"></span></div>
+    <input class="field mt-2" placeholder="Filtrar por edición o número" x-model="printsFilter">
+    <p class="text-[13px] faint mt-3" x-show="printsLoading">Cargando ediciones…</p>
+    <div class="prints-rail">
+        <template x-for="p in filteredPrints()" :key="p.id">
+            <button class="print-pick" :class="printsFor && p.id === printsFor.card.id && 'on'" @click="pickPrint(p)">
+                <img :src="p.image_normal || p.image_small" loading="lazy" class="card-img" alt="">
+                <span class="print-label"><i class="set-sym" :class="rarityClass(p)" :style="setIcon(p)"></i>
+                    <span class="truncate" x-text="p.set_name || p.set_code.toUpperCase()"></span></span>
+                <span class="print-sub num"><span x-text="'#' + p.collector_number"></span> · <span x-text="price(p, printsFor?.finish || 'nonfoil')"></span></span>
+            </button>
+        </template>
+    </div>
+</div>
+
+<!-- Añadir a -->
+<div class="sheet sheet-tall" x-show="sheet === 'add'">
+    <div class="grip"></div>
+    <div class="sheet-head"><span class="serif">Añadir <span x-text="loteCount()"></span> a…</span>
+        <span class="num muted" x-text="loteValue()"></span></div>
+    <h4>Colección</h4>
+    <div class="dest-list">
+        <template x-for="l in dest.collection" :key="l.id">
+            <button class="dest-tile" @click="addAll(l)">
+                <span class="dest-art" :style="l.image ? `background-image:url(${artCrop(l.image)})` : ''"></span>
+                <span class="dest-text"><b x-text="l.path"></b><small x-text="l.cards === 1 ? '1 carta' : l.cards + ' cartas'"></small></span>
+            </button>
+        </template>
+    </div>
+    <div class="flex items-center justify-between gap-3" x-show="dest.decks.length">
+        <h4>Mazos</h4>
+        <input class="field !h-8 !w-40 text-[13px]" placeholder="Buscar mazo" x-model="destFilter" x-show="dest.decks.length > 4">
+    </div>
+    <div class="deck-rail" x-show="dest.decks.length">
+        <template x-for="d in filteredDecks()" :key="d.id">
+            <button class="deck-pick" @click="addAll(d)">
+                <span class="deck-art" :style="d.image ? `background-image:url(${artCrop(d.image)})` : ''"></span>
+                <b class="truncate" x-text="d.name"></b>
+                <small class="faint" x-text="d.cards + ' cartas'"></small>
+            </button>
+        </template>
+    </div>
+    <p class="text-[13px] faint mt-3" x-show="!dest.collection.length && !dest.decks.length">Crea ubicaciones o mazos en la web para poder añadir aquí.</p>
 </div>
 
 <!-- Ajustes -->
-<div class="sheet-backdrop" x-show="settings" x-transition.opacity @click="settings = false"></div>
-<div class="sheet" x-show="settings">
+<div class="sheet" x-show="sheet === 'settings'">
     <div class="grip"></div>
     <div class="serif text-[1.2rem] font-semibold">Ajustes del escáner</div>
-    <h4>Por defecto</h4>
+    <h4>Al escanear, por defecto</h4>
     <div class="grid grid-cols-2 gap-2">
         <select class="field" x-model="opts.finish" @change="saveOpts()">
             <option value="nonfoil">Normal</option><option value="foil">Foil</option><option value="etched">Etched</option>
@@ -187,18 +237,12 @@
             <option value="ja">Japonés</option>
         </select>
     </div>
-    <h4>Ubicación fija</h4>
-    <select class="field" x-model="opts.fixed_location" @change="saveOpts()">
-        <option value="">Preguntar cada vez</option>
-        <template x-for="l in Object.values(flat)" :key="l.id"><option :value="String(l.id)" x-text="l.label"></option></template>
-    </select>
-    <p class="text-[12px] faint mt-1">Útil para meter un montón seguido en el mismo sitio: si la edición es segura, se guarda sin preguntar.</p>
-    <button class="btn-primary w-full mt-4" @click="settings = false">Listo</button>
+    <button class="btn-primary w-full mt-4" @click="sheet = null">Listo</button>
 </div>
 
 <div class="scan-toast" x-show="toast" x-transition.opacity>
     <span x-text="toast?.text"></span>
-    <button x-show="toast?.undoId" @click="undo(toast.undoId)">Deshacer</button>
+    <button x-show="toast?.undoIds" @click="undo(toast.undoIds)">Deshacer</button>
 </div>
 <canvas x-ref="canvas" class="hidden"></canvas>
 </body>
