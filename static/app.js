@@ -47,7 +47,7 @@ function mtgApp() {
         showEs: false,
         add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1 },
         newLoc: { name: '', kind: 'box', parent_id: '' },
-        decks: [], deck: null, deckView: 'list', deckHover: null, newDeck: { name: '', decklist: '', location_id: '' }, pullFrom: '',
+        decks: [], deck: null, bulkDecks: { files: [], source: '', running: false, done: 0, results: [] }, deckView: 'list', deckHover: null, newDeck: { name: '', decklist: '', location_id: '' }, pullFrom: '',
         importLoc: '', importMsg: '',
         events: [], lastEventId: 0, toasts: [],
 
@@ -245,6 +245,34 @@ function mtgApp() {
         async openDeckCard(c) {
             if (c.places.length || !c.card_id) return this.openCardByName(c.card_name);
             await this.safe(async () => { this.openCard(await api('/cards/' + c.card_id)); });
+        },
+        pickDeckFiles(ev) {
+            this.bulkDecks.files = [...ev.target.files];
+            this.bulkDecks.results = [];
+            this.bulkDecks.done = 0;
+        },
+        // Crea un mazo por cada .txt y, si se elige una ubicación de origen, mueve allí sus copias.
+        async importDecks() {
+            const b = this.bulkDecks;
+            if (!b.files.length || b.running) return;
+            b.running = true; b.done = 0; b.results = [];
+            for (const file of b.files) {
+                const name = file.name.replace(/\.[^.]+$/, '');
+                const row = { name, cards: 0, moved: 0, missing: 0, error: '' };
+                try {
+                    const deck = await api('/decks', { method: 'POST', json: { name, decklist: await file.text(), location_id: null } });
+                    row.cards = deck.cards;
+                    if (b.source) {
+                        const r = await api(`/decks/${deck.id}/pull`, { method: 'POST', json: { source_location_ids: [Number(b.source)] } });
+                        row.moved = r.moved.reduce((n, m) => n + m.quantity, 0);
+                        row.missing = r.missing.reduce((n, m) => n + m.quantity, 0);
+                    }
+                } catch (e) { row.error = e.message; }
+                b.results.push(row); b.done++;
+            }
+            b.running = false; b.files = [];
+            this.$refs.deckFiles.value = '';
+            this.loadDecks(); this.refresh();
         },
         async loadDeckFile(ev) {
             const file = ev.target.files[0];
