@@ -187,7 +187,13 @@ button:disabled, .btn-primary:disabled, .btn-ghost:disabled { opacity: .4; curso
 .where-qty { margin-left: auto; font-size: 13px; color: var(--text-2); flex: none; padding-left: 8px; }
 .where-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; padding: 4px 2px 4px 26px; }
 .where-row + .where-row { border-top: 1px dashed var(--line); }
-.where-info { flex: 1 1 9rem; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.where-info { flex: 1 1 9rem; min-width: 0; color: var(--text-2); display: flex; align-items: baseline; gap: 8px; text-align: left; white-space: nowrap; }
+.where-info > span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.where-info:not(:disabled):hover > span:first-child { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.where-info:disabled { cursor: default; opacity: 1; }
+.where-view, .where-here { font-size: 11px; flex: none; }
+.where-view { color: var(--accent); }
+.where-here { color: var(--text-3); }
 .where-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .where-row-current .where-info { color: var(--text); font-weight: 600; }
 .where-more { display: block; width: 100%; padding: 6px 0 8px 26px; text-align: left; font-size: 13px; color: var(--text-3); text-decoration: underline; text-underline-offset: 3px; }

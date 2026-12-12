@@ -769,10 +769,10 @@
                 <p x-show="tr.error" class="text-[13px] faint" x-text="tr.error"></p>
                 <template x-if="tr.data">
                     <div class="space-y-1">
-                        <p class="text-base font-medium text-zinc-50" x-text="tr.data.name"></p>
-                        <p class="text-[13px] faint" x-text="tr.data.type_line"></p>
-                        <p class="text-zinc-200 whitespace-pre-line leading-relaxed pt-1" x-html="rulesHtml(tr.data.text)"></p>
-                        <p class="text-xs faint" x-show="tr.data.set_code && tr.data.set_code !== card?.set_code" x-text="'Texto de la impresión en español de ' + (tr.data.set_name || tr.data.set_code)"></p>
+                        <p class="text-base font-medium text-zinc-50" x-text="tr.data?.name"></p>
+                        <p class="text-[13px] faint" x-text="tr.data?.type_line"></p>
+                        <p class="text-zinc-200 whitespace-pre-line leading-relaxed pt-1" x-html="rulesHtml(tr.data?.text)"></p>
+                        <p class="text-xs faint" x-show="tr.data?.set_code && tr.data?.set_code !== card?.set_code" x-text="'Texto de la impresión en español de ' + (tr.data?.set_name || tr.data?.set_code)"></p>
                     </div>
                 </template>
             </div>
@@ -808,8 +808,12 @@
                             <template x-for="c in whereGroupRows(g)" :key="c.id">
                                 <div class="where-row" :class="c.card.id === card?.id && 'where-row-current'">
                                     <span class="num font-medium text-zinc-50 w-7 shrink-0" x-text="c.quantity + '×'"></span>
-                                    <div class="where-info" :title="c.card.id === card?.id ? 'Esta edición' : ''"
-                                         x-text="[c.card.set_code.toUpperCase() + ' #' + c.card.collector_number, c.proxy ? 'Proxy' : '', c.finish !== 'nonfoil' ? c.finish : '', condShort(c.condition), c.language.toUpperCase()].filter(Boolean).join(' · ')"></div>
+                                    <button class="where-info" @click="viewPrint(c)" :disabled="c.card.id === card?.id"
+                                            :title="c.card.id === card?.id ? 'Es la que estás viendo' : 'Ver esta carta (' + (c.card.set_name || c.card.set_code.toUpperCase()) + ')'">
+                                        <span x-text="[c.card.set_code.toUpperCase() + ' #' + c.card.collector_number, c.proxy ? 'Proxy' : '', c.finish !== 'nonfoil' ? c.finish : '', condShort(c.condition), c.language.toUpperCase()].filter(Boolean).join(' · ')"></span>
+                                        <span class="where-view" x-show="c.card.id !== card?.id">Ver</span>
+                                        <span class="where-here" x-show="c.card.id === card?.id">Viendo</span>
+                                    </button>
                                     <div class="where-actions">
                                         <button class="btn-icon btn-sm" @click="changeQty(c, -1)" aria-label="Quitar una" title="Quitar una"><svg class="icon"><use href="#i-minus"/></svg></button>
                                         <button class="btn-icon btn-sm" @click="changeQty(c, 1)" aria-label="Añadir una" title="Añadir una"><svg class="icon"><use href="#i-plus"/></svg></button>

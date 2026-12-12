@@ -52,7 +52,7 @@ function mtgApp() {
         where: { total: 0, copies: [] },
         tr: { loading: false, data: null, error: '' },
         legal: { loading: false, data: null, error: '' },
-        whereOpen: {}, whereMore: {},
+        whereOpen: {}, whereMore: {}, whereAnchor: null,
         showBack: false,
         add: { open: false, query: '', names: [], prints: [], card_id: '', location_id: '', finish: 'nonfoil', condition: 'near_mint', language: 'en', quantity: 1, proxy: false },
         newLoc: { name: '', kind: 'box', parent_id: '' },
@@ -200,7 +200,7 @@ function mtgApp() {
         },
 
         // ---------- Carta ----------
-        async openCard(card) { this.card = card; this.showBack = false; this.whereOpen = {}; this.whereMore = {}; this.loadTranslation(); await this.loadWhere(); },
+        async openCard(card) { this.card = card; this.showBack = false; this.whereOpen = {}; this.whereMore = {}; this.whereAnchor = card.id; this.loadTranslation(); await this.loadWhere(); },
         // Resumen de "¿Dónde está?": copias por ubicación, de más a menos.
         whereSummary() {
             const by = {};
@@ -222,7 +222,8 @@ function mtgApp() {
         },
         // Copias agrupadas por ubicación; el grupo con esta edición va primero.
         whereGroups() {
-            const id = this.card?.id, by = {};
+            // El orden se fija con la carta con la que se abrió la ficha, para que no salte al cambiar de copia.
+            const id = this.whereAnchor || this.card?.id, by = {};
             for (const c of this.where.copies) {
                 by[c.location_id] ??= { id: c.location_id, name: c.location, qty: 0, copies: [], current: false,
                     kind: this.locations.find(l => l.id === c.location_id)?.kind };
@@ -234,11 +235,11 @@ function mtgApp() {
         whereIsOpen(g) {
             if (g.id in this.whereOpen) return this.whereOpen[g.id];
             // Por defecto: todo abierto si hay pocas filas; si no, solo el grupo con esta edición.
-            return this.where.copies.length <= 6 || g.current;
+            return this.where.copies.length <= 6 || g.current || g.copies.some(c => c.card.id === this.card?.id);
         },
         whereToggle(g) { this.whereOpen = { ...this.whereOpen, [g.id]: !this.whereIsOpen(g) }; },
         whereGroupRows(g) {
-            const id = this.card?.id;
+            const id = this.whereAnchor || this.card?.id;
             const rows = g.copies.slice().sort((a, b) => (b.card.id === id) - (a.card.id === id)
                 || a.card.set_code.localeCompare(b.card.set_code) || String(a.card.collector_number).localeCompare(String(b.card.collector_number), 'es', { numeric: true }));
             return this.whereMore[g.id] ? rows : rows.slice(0, 8);
@@ -246,7 +247,7 @@ function mtgApp() {
         condShort(c) { return { mint: 'M', near_mint: 'NM', excellent: 'EX', good: 'GD', light_played: 'LP', played: 'PL', poor: 'PO' }[c] || c; },
         async openCardByName(name) {
             const w = await api('/where?name=' + encodeURIComponent(name));
-            if (w.copies.length) { this.card = w.copies[0].card; this.showBack = false; this.where = w; this.whereOpen = {}; this.whereMore = {}; this.loadTranslation(); }
+            if (w.copies.length) { this.card = w.copies[0].card; this.showBack = false; this.where = w; this.whereOpen = {}; this.whereMore = {}; this.whereAnchor = this.card.id; this.loadTranslation(); }
             else this.openAdd(name);
         },
         // Legalidad por formato: se carga al abrir el desplegable (o al abrir la ficha si ya está guardada).
@@ -311,6 +312,14 @@ function mtgApp() {
         },
         // Solo las cartas de dos caras (cada cara con su imagen) tienen cara de atrás.
         hasBack() { return !!this.card?.image_back_large; },
+        // Cambiar la ficha a otra copia de la lista (otra edición, u otra copia en otra ubicación).
+        viewPrint(c) {
+            if (c.card.id === this.card?.id) return;
+            this.whereOpen = { ...this.whereOpen, [c.location_id]: true };
+            this.card = c.card; this.showBack = false;
+            this.loadTranslation();
+            if (matchMedia('(max-width: 767px)').matches) document.querySelector('.modal-card')?.scrollTo({ top: 0, behavior: 'smooth' });
+        },
         async loadWhere() { this.where = await api('/where?card_id=' + this.card.id); },
         async changeQty(c, delta) {
             await this.safe(() => api(`/inventory/${c.id}`, { method: 'PATCH', json: { quantity: c.quantity + delta } }));
